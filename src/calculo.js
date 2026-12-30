@@ -4,7 +4,10 @@ import { suma, dif, dow, lunes, semana, mes, mesAntes, diasMes, trim, parteTrim,
 export const AÑO = 2027, INI = AÑO + '-01-01', FIN = AÑO + '-12-31'
 export const cero1 = x => Math.max(0, Math.min(1, x)), media = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null
 const N = {}; export const num = (x, d = 0) => (N[d] ??= new Intl.NumberFormat('es-ES', { maximumFractionDigits: d, useGrouping: 'always' })).format(x).replace('-', '−')
-export const cifra = (m, x) => m.uni === '€' ? num(x) + ' €' : num(x, m.dec ?? 0) + (m.uni ? ' ' + m.uni : '')
+/** «1 libro», «2 libros», «12 €»: con un 1 justo, la unidad pasa a singular. */
+const RARAS = { cierres: 'cierre', meses: 'mes', seguidores: 'seguidor', suscriptores: 'suscriptor' }
+const una = u => u.replace(/^\p{L}+/u, x => RARAS[x] ?? x.replace(/(?<=\p{L}{2}[ao])s$/u, ''))
+export const cifra = (m, x) => { if (m.uni === '€') return num(x) + ' €'; const n = num(x, m.dec ?? 0); return n + (m.uni ? ' ' + (n === '1' ? una(m.uni) : m.uni) : '') }
 
 // ——— Metas ———
 const enAño = (D, k, f) => D.de(k).filter(r => r.f >= INI && r.f <= f)

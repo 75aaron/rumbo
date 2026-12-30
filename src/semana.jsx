@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks'
 import * as datos from './datos.js'
 import { hoy, suma, dow, lunes, semana, diaCorto, diaLargo, nombreDia, minutos, may, L } from './fecha.js'
 import { puntos, cumple, activo, estado, lee, ESTADOS, media, num } from './calculo.js'
-import { Icono, Punto, Bloque, Titulo, Texto, Elige, EligeAmbito, abreHoja, cierraHoja, aviso, borra, useAncho, ve } from './ui.jsx'
+import { Icono, Ico, Punto, Bloque, col, dura, Titulo, Texto, Elige, EligeAmbito, abreHoja, cierraHoja, aviso, borra, useAncho, ve } from './ui.jsx'
 import { editaTarea } from './hoy.jsx'
 
 export const bloquesDe = (D, f) => D.de('bloque').filter(b => b.f ? b.f === f : b.d?.includes(dow(f))).sort((a, b) => a.a < b.a ? -1 : 1)
@@ -28,26 +28,27 @@ export function editaBloque(b) {
 export function Semana({ D, f }) {
   const [l, pl] = useState(lunes(f)), [d, pd] = useState(f), ancho = useAncho('(min-width:900px)'), S = semana(l), dia = S.includes(d) ? d : S[0], va = n => { const x = suma(l, 7 * n); pl(x); pd(semana(x).includes(f) ? f : x) }
   const foco = D.uno('revision|' + suma(l, -7))?.foco?.filter(Boolean) ?? [], H = D.de('habito').filter(h => activo(h, S[6])).sort((a, b) => a.o - b.o)
-  return <div class="pagina"><Titulo t="Mi semana" s={`${diaCorto(S[0])} al ${diaCorto(S[6])}`} accion={<div class="flechas"><button class="redondo" onClick={() => va(-1)} aria-label="Semana anterior"><Icono n="izq" /></button>{!S.includes(f) && <button class="boton" onClick={() => { pl(lunes(f)); pd(f) }}>Hoy</button>}<button class="redondo" onClick={() => va(1)} aria-label="Semana siguiente"><Icono n="der" /></button></div>} />
-    {ancho ? <Rejilla D={D} S={S} f={f} /> : <><div class="pestanas dias7">{S.map(x => <button class={(x === dia ? 'on ' : '') + (x === f ? 'hoy' : '')} aria-label={nombreDia(x)} onClick={() => pd(x)}><small>{L[dow(x)]}</small>{+x.slice(8)}</button>)}</div><Dia D={D} f={dia} /></>}
+  return <div class="pagina"><Titulo t="Semana" s={`${diaCorto(S[0])} al ${diaCorto(S[6])}`} accion={<div class="flechas"><button class="redondo" onClick={() => va(-1)} aria-label="Semana anterior"><Icono n="izq" /></button>{!S.includes(f) && <button class="boton" onClick={() => { pl(lunes(f)); pd(f) }}>Hoy</button>}<button class="redondo" onClick={() => va(1)} aria-label="Semana siguiente"><Icono n="der" /></button></div>} />
+    {ancho ? <Rejilla D={D} S={S} f={f} /> : <><div class="dias7">{S.map(x => <button class={(x === dia ? 'on ' : '') + (x === f ? 'hoy' : '')} aria-label={nombreDia(x)} onClick={() => pd(x)}><small>{L[dow(x)]}</small>{+x.slice(8)}</button>)}</div><Dia D={D} f={dia} /></>}
     <div class="rejilla2"><Bloque t="Las tres de la semana">{foco.length ? <ol class="focos">{foco.map(x => <li>{x}</li>)}</ol> : <p class="sub">Se eligen en la revisión del domingo y te aparecen cada mañana.</p>}<a class="boton" href={'#/revision/' + (dow(f) === 1 ? suma(lunes(f), -7) : lunes(f))}>Hacer la revisión</a></Bloque>
-      <Bloque t="Cómo va la semana"><ul class="lineas">{H.map(h => { const c = cumple(D, h, S[0], S[6] < f ? S[6] : f, f), t = h.dias ? S.filter(x => h.dias.includes(dow(x)) && x >= h.desde).length : h.veces; return <li><span><Punto a={h.a} />{h.t}</span><strong>{l > f ? 0 : c.ok} de {t}</strong></li> })}</ul></Bloque></div>
+      <Bloque t="Cómo va la semana"><ul class="lineas">{H.map(h => { const c = cumple(D, h, S[0], S[6] < f ? S[6] : f, f), t = h.dias ? S.filter(x => h.dias.includes(dow(x)) && x >= h.desde).length : h.veces; const ok = l > f ? 0 : c.ok; return <li><span>{h.t}</span><div class="puntitos" style={col(h.a)} role="img" aria-label={`${ok} de ${t}`}>{Array.from({ length: t }, (_, i) => <i class={i < ok ? 'on' : ''} />)}</div></li> })}</ul></Bloque></div>
   </div>
 }
 function Dia({ D, f }) {
   const B = bloquesDe(D, f), T = D.del('tarea', f), E = D.del('examen', f)
   return <Bloque t={may(diaLargo(f))} accion={<button class="enlace" onClick={() => editaBloque({ f })}>Añadir</button>}>
-    {E.map(e => <a class="consejo" href="#/registro/examen"><Punto a="estudios" /><div><strong>{e.t}</strong></div></a>)}
-    {B.length ? <ol class="horario">{B.map(b => <li key={b.id}><button onClick={() => editaBloque(b)}><time>{b.a}</time><i style={{ background: `var(--${b.z || 'raya'})` }} /><span>{b.t}{b.n && <em>{b.n}</em>}</span><small>{b.b}</small></button></li>)}</ol> : <p class="sub">Día libre. Descansar también cuenta.</p>}
+    {E.map(e => <a class="consejo" style={col('estudios')} href="#/registro/examen"><Ico n="examen" /><div><strong>{e.t}</strong></div></a>)}
+    {B.length ? <ol class="horario">{B.map(b => <li key={b.id}><button style={col(b.z)} onClick={() => editaBloque(b)}><time>{b.a}</time><span><strong>{b.t}</strong>{b.n && <em>{b.n}</em>}</span><small>{dura((minutos(b.b) || 1440) - minutos(b.a))}</small></button></li>)}</ol> : <p class="sub">Día libre. Descansar también cuenta.</p>}
     {T.length > 0 && <><h3>Tareas</h3><ul class="lineas">{T.map(t => <li><button class="enlace" onClick={() => editaTarea(t)}>{t.t}</button>{t.ok && <Icono n="si" t={16} />}</li>)}</ul></>}</Bloque>
 }
 function Rejilla({ D, S, f }) {
-  const H0 = 7, H1 = 24, px = 40, y = m => (m / 60 - H0) * px
+  const H0 = 7, H1 = 24, px = 44, y = m => (m / 60 - H0) * px
   return <div class="semanal tarjeta"><div class="horas" style={{ height: (H1 - H0) * px + 'px' }}>{Array.from({ length: H1 - H0 }, (_, i) => <span style={{ top: i * px + 'px' }}>{H0 + i}:00</span>)}</div>
-    {S.map(x => <div class={'col' + (x === f ? ' hoy' : '')}><header><span>{L[dow(x)]}</span><strong>{+x.slice(8)}</strong></header><div style={{ height: (H1 - H0) * px + 'px' }}>{bloquesDe(D, x).map(b => { const a = Math.max(H0 * 60, minutos(b.a)), z = minutos(b.b) || 1440, h = y(z) - y(a) - 2; return <button style={{ top: y(a) + 'px', height: Math.max(18, h) + 'px', '--c': `var(--${b.z || 'raya'})` }} class={h < 30 ? 'baja' : ''} title={`${b.t}, de ${b.a} a ${b.b}`} onClick={() => editaBloque(b)}><strong>{b.t}</strong>{h >= 58 && <small>{b.a} a {b.b}</small>}</button> })}</div></div>)}</div>
+    {S.map(x => <div class={'col' + (x === f ? ' hoy' : '')}><header><span>{L[dow(x)]}</span><strong>{+x.slice(8)}</strong></header><div style={{ height: (H1 - H0) * px + 'px' }}>{bloquesDe(D, x).map(b => { const a = Math.max(H0 * 60, minutos(b.a)), z = minutos(b.b) || 1440, h = y(z) - y(a) - 2; return <button style={{ top: y(a) + 'px', height: Math.max(18, h) + 'px', ...(b.z ? col(b.z) : { '--c': 'var(--raya)', '--ct': 'var(--tinta)' }) }} class={h < 30 ? 'baja' : ''} title={`${b.t}, de ${b.a} a ${b.b}`} onClick={() => editaBloque(b)}><strong>{b.t}</strong>{h >= 58 && <small>{b.a} a {b.b}</small>}</button> })}</div></div>)}</div>
 }
 
 export function Revision({ D, l, f }) {
+  l ||= lunes(f)
   const id = 'revision|' + l, S = semana(l), r = D.uno(id) ?? {}, pon = (k, v) => datos.pon({ ...(datos.uno(id) ?? {}), id, k: 'revision', f: l, [k]: v }), fin = S[6] < f ? S[6] : f
   const dias = S.filter(x => x <= fin), p = dias.map(x => puntos(D, x).total), H = D.de('habito').filter(h => activo(h, fin)).map(h => ({ h, c: cumple(D, h, S[0], fin, f) })).filter(x => x.c.de), flojos = H.filter(x => x.c.ok / x.c.de < .6), fuertes = H.filter(x => x.c.ok / x.c.de >= .85)
   const atras = D.de('meta').map(m => ({ m, s: estado(D, m, fin) })).filter(x => ['atras', 'justo'].includes(x.s.est)), sueno = media(dias.flatMap(x => D.del('chequeo', x)).map(c => c.sueno).filter(x => x != null)), foco = r.foco ?? ['', '', '']

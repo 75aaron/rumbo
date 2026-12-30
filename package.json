@@ -11,9 +11,11 @@
     "servidor": "cd servidor && npx wrangler deploy"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
-    "@fontsource-variable/bodoni-moda": "^5.3.1",
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource/cal-sans": "^6.0.3",
     "preact": "^11.3.0"
   },
-  "devDependencies": { "vite": "^8.4.5" }
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
 }

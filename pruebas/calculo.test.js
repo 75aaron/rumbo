@@ -58,3 +58,8 @@ test('el margen del ritmo es proporcional: ir un 20 % por debajo no es ir en rit
   const m = { id: 'm', tipo: 'nivel', fin: 100000, q: [.06, .2, .5, 1], a: 'negocios' }, e = v => C.estado(base([{ id: 'v', k: 'valor', m: 'm', f: '2027-04-14', v, u: 1 }]), m, '2027-04-14').est
   assert.equal(e(8200), 'bien'); assert.equal(e(6000), 'justo'); assert.equal(e(2000), 'atras')
 })
+
+test('con un 1 justo, la unidad va en singular', () => {
+  const c = (uni, x, dec) => C.cifra({ uni, dec }, x)
+  assert.deepEqual([c('libros', 1), c('libros', 2), c('cierres', 1), c('meses', 1), c('seguidores', 1), c('kg', 1), c('kg', 1.5, 1), c('€', 1), c('', 1)], ['1 libro', '2 libros', '1 cierre', '1 mes', '1 seguidor', '1 kg', '1,5 kg', '1 €', '1'])
+})
