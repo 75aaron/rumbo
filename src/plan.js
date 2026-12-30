@@ -18,7 +18,7 @@ const hora = t => t.slice(0, 2) + ':' + t.slice(2)
 export function expande(p, hoy) {
   const r = [], u = 1, desde = hoy < INI ? hoy : INI, visto = {}
   r.push({ id: 'ajustes', k: 'ajustes', u, nombre: p.n ?? '', desde, palabras: p.pal ?? [], vision: p.vis ?? {}, tema: 'auto' })
-  p.m.forEach(([k, o = {}], i) => { const b = METAS[k]; if (!b) return; const n = visto[k] = (visto[k] ?? 0) + 1; r.push({ ...b, k: 'meta', id: 'meta-' + k + (n > 1 ? n : ''), u, o: i, h: b.h.map(x => ({ ...x })), ...o, pl: k }) })
+  p.m.forEach(([k, o = {}], i) => { const b = METAS[k]; if (!b) return; const n = visto[k] = (visto[k] ?? 0) + 1; r.push({ ...b, k: 'meta', id: 'meta-' + k + (n > 1 ? n : ''), u, o: i, h: b.h.map(x => ({ ...x })), ...o, pl: k }); if (b.src === 'peso' && o.ini) r.push({ id: 'peso-ini', k: 'peso', u, f: desde, v: o.ini }) })
   ;(p.h ?? []).forEach(([k, o = {}], i) => { const b = HABITOS[k]; if (b) r.push({ ...b, k: 'habito', id: 'hab-' + k, u, o: i, desde: b.on === 2 ? '2027-02-01' : desde, ...o }) })
   ;(p.b ?? []).forEach(([d, a, b, t, z, x], i) => r.push({ id: 'blo-' + i, k: 'bloque', u, d: [...String(d)].map(Number), a: hora(a), b: hora(b), t, z: AMBITOS[z]?.id ?? '', ...(x ? { n: x } : {}) }))
   if (p.h?.some(([k]) => k === 'entrenar')) RUTINAS.forEach((x, i) => r.push({ ...x, k: 'rutina', u, o: i }))

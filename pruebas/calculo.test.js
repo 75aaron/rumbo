@@ -63,3 +63,8 @@ test('con un 1 justo, la unidad va en singular', () => {
   const c = (uni, x, dec) => C.cifra({ uni, dec }, x)
   assert.deepEqual([c('libros', 1), c('libros', 2), c('cierres', 1), c('meses', 1), c('seguidores', 1), c('kg', 1), c('kg', 1.5, 1), c('€', 1), c('', 1)], ['1 libro', '2 libros', '1 cierre', '1 mes', '1 seguidor', '1 kg', '1,5 kg', '1 €', '1'])
 })
+
+test('el plan trae ya el peso de partida, y solo si lo conoce', () => {
+  const con = expande({ n: 'X', m: [['musculo', { ini: 70, fin: 75 }]] }, '2026-12-30').filter(x => x.k === 'peso'), sin = expande({ n: 'X', m: [['musculo', { fin: 75 }]] }, '2026-12-30').filter(x => x.k === 'peso')
+  assert.deepEqual([con.length, con[0].v, con[0].f, sin.length], [1, 70, '2026-12-30', 0])
+})

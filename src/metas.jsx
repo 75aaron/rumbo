@@ -24,7 +24,7 @@ export function Metas({ D, f }) {
   </div>
 }
 const Via = ({ p, e }) => <div class="via"><i style={{ width: Math.max(p > 0 ? 6 : 0, Math.min(1, p) * 100) + '%' }} />{e > .02 && e < .98 && <b style={{ left: e * 100 + '%' }} title="Lo que tocaría hoy" />}</div>
-const meta_ = m => m.tipo === 'hitos' ? null : m.tipo === 'suelo' ? num(m.fin) : cifra(m, m.fin)
+const meta_ = m => m.tipo === 'hitos' ? null : m.src === 'asignatura' && !m.fin ? 'Todas' : m.tipo === 'suelo' ? num(m.fin) : cifra(m, m.fin)
 function Fila({ D, m, f }) { const s = estado(D, m, f), l = lee(D, m, f, s), sin = s.est === 'pre' || s.est === 'sin'; return <li><button style={col(m.a)} onClick={() => ve('#/meta/' + m.id)}><span class="fila-b"><Ico n={icoM(m)} />{!sin && <Estado s={s.est} />}</span><strong>{m.t}</strong><b>{sin ? meta_(m) ?? `${s.hitos} pasos` : l.g}</b><em>{sin ? { mes: 'cada mes', suelo: 'visitas como mínimo', hitos: 'por delante' }[m.tipo] ?? 'es la meta' : l.t}</em><Via p={s.p} /></button></li> }
 function Tarjeta({ D, m, f }) { const s = estado(D, m, f), l = lee(D, m, f, s), sin = s.v == null && m.tipo !== 'hitos'; return <button class="foco-m" onClick={() => ve('#/meta/' + m.id)} style={col(m.a)}><span class="fila-b"><Ico n={icoM(m)} t={24} /><Estado s={s.est} /></span><strong>{m.t}</strong><b>{sin ? meta_(m) : l.g}</b><em>{sin ? 'es la meta. ' + l.t : l.t}</em><Via p={s.p} e={s.pe ?? (m.tipo === 'mes' ? s.e / m.fin : null)} />{s.sig && <small>Ahora toca: {s.sig.charAt(0).toLowerCase() + s.sig.slice(1)}</small>}</button> }
 
