@@ -1,0 +1,20 @@
+# Servidor que junta los datos cifrados de tus aparatos. Publicar: ver LEEME.md.
+name = "rumbo-sync"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "BD"
+database_name = "rumbo-sync"
+database_id = "pendiente"
+
+[[ratelimits]]
+name = "TODAS"
+namespace_id = "7311"
+simple = { limit = 120, period = 60 }
+[[ratelimits]]
+name = "NUEVAS"
+namespace_id = "7312"
+simple = { limit = 4, period = 60 }
