@@ -156,7 +156,7 @@ export function consejos(D, f, hora) {
     if (!activo(h, f) || hecho(D, h, f) || !toca(D, h, f)) continue
     if (h.auto === 'entreno' && h.dias) { const s = semana(f), van = s.filter(x => hecho(D, h, x)).length, faltan = h.dias.length - van, quedan = 8 - dow(f); if (faltan > 0 && faltan >= quedan) { di(74, h.a, `${pl(faltan, 'entreno pendiente', 'entrenos pendientes')} y ${pl(quedan, 'día', 'días')} de semana`, 'Si hoy vas mal de tiempo, haz solo los dos primeros ejercicios. Cuenta igual.', '#/registro/entreno'); continue } }
     if (fallo(D, h, f)) di(56 + peso(h.a), h.a, `${h.t}: la última vez se quedó sin hacer`, 'Un fallo no cambia nada. Dos seguidos empiezan una costumbre: hoy es el día que cuenta.', '#/hoy')
-    else if (!h.dias && obliga(D, h, f)) di(66, h.a, `${h.t}: ya no queda margen esta semana`, `Te faltan ${h.veces - enSemana(D, h, f)} y quedan ${pl(8 - dow(f), 'día', 'días')}.`, '#/hoy')
+    else if (f >= INI && !h.dias && obliga(D, h, f)) di(66, h.a, `${h.t}: ya no queda margen esta semana`, `Te faltan ${h.veces - enSemana(D, h, f)} y quedan ${pl(8 - dow(f), 'día', 'días')}.`, '#/hoy')
   }
   const mp = hay('peso'); if (mp) {
     const u = D.de('peso').map(x => x.f).filter(x => x <= f).sort().pop(), v = ritmoPeso(D, f), sube = mp.fin > (mp.ini ?? 0)
@@ -173,6 +173,15 @@ export function consejos(D, f, hora) {
   if (!D.del('tarea', f).some(t => t.top)) di(hora < 14 ? 54 : 38, null, 'Elige tus tres importantes de hoy', 'Si solo salieran esas tres cosas, el día ya habría valido la pena.', '#/hoy')
   const ay = suma(f, -1); if (ay >= INI && puntos(D, ay).total >= 80) di(20, null, `Ayer, ${puntos(D, ay).total} puntos`, `Un ${nombreDia(ay)} así repetido es lo que mueve el año.`, '#/progreso')
   return r.sort((a, b) => b.p - a.p)
+}
+
+/** Lo ya conseguido, lo más reciente primero: metas cumplidas, pasos hechos, hábitos que aguantan y días redondos. */
+export function victorias(D, f) {
+  const r = [], pon = (t, s, n, d) => r.push({ t, s, n, f: d ?? '' })
+  for (const m of D.de('meta')) { if (estado(D, m, f).est === 'hecha') pon(m.t, 'Meta conseguida', 'trofeo', f); for (const x of m.h ?? []) if (x.ok) pon(x.t, m.t, 'si', typeof x.ok === 'string' ? x.ok : '') }
+  for (const h of D.de('habito')) { const n = veces(D, h, f), k = [100, 60, 30, 14, 7].find(x => n >= x); if (k) pon(h.t, k >= 60 ? `${k} veces: ya es tuyo` : `${k} veces hecho`, 'rayo') }
+  const d = [...new Set(D.de('marca').map(x => x.f))].filter(x => x <= f && puntos(D, x).total >= 85), n = d.length; if (n) pon(n === 1 ? 'Un día redondo' : `${n} días redondos`, '85 puntos o más', 'estrella', d.sort().at(-1))
+  return r.sort((a, b) => a.f < b.f ? 1 : a.f > b.f ? -1 : 0)
 }
 
 /** Texto con los números del periodo para pegarlo en Claude y hacer juntos la revisión. */

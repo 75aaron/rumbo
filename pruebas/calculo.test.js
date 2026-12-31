@@ -68,3 +68,12 @@ test('el plan trae ya el peso de partida, y solo si lo conoce', () => {
   const con = expande({ n: 'X', m: [['musculo', { ini: 70, fin: 75 }]] }, '2026-12-30').filter(x => x.k === 'peso'), sin = expande({ n: 'X', m: [['musculo', { fin: 75 }]] }, '2026-12-30').filter(x => x.k === 'peso')
   assert.deepEqual([con.length, con[0].v, con[0].f, sin.length], [1, 70, '2026-12-30', 0])
 })
+test('victorias: pasos hechos, hábitos con recorrido y nada si no hay nada', () => {
+  const r = expande(plan, '2026-12-30'); assert.deepEqual(C.victorias(base(r), '2026-12-31'), [])
+  const m = r.find(x => x.id === 'meta-app'), h = { id: 'habito-mano', k: 'habito', t: 'Estirar', a: 'cuerpo', dias: [1, 2, 3, 4, 5, 6, 7], desde: '2027-01-01', o: 99 }, marcas = Array.from({ length: 20 }, (_, i) => { const f = F.suma('2027-01-01', i); return { id: `marca|${f}|${h.id}`, k: 'marca', f, h: h.id, v: 1 } })
+  const V = C.victorias(base([...r.filter(x => x !== m), h, { ...m, h: m.h.map((x, i) => i ? x : { ...x, ok: '2027-01-05' }) }, ...marcas]), '2027-01-25')
+  assert.ok(V.some(v => v.t === m.h[0].t && v.n === 'si')); assert.ok(V.some(v => v.t === h.t && v.s === '14 veces hecho'))
+})
+test('antes de que empiece el año no hay reproches por hábitos', () => {
+  const D = base(expande(plan, '2026-12-30')); assert.ok(!C.consejos(D, '2026-12-31', 20).some(c => /no queda margen/.test(c.t))); assert.ok(C.consejos(D, '2026-12-31', 20).some(c => /empieza 2027/.test(c.t)))
+})

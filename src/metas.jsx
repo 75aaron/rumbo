@@ -1,42 +1,55 @@
-// Metas del año, su detalle con el ritmo previsto, los hábitos que las empujan y el tablero de visión.
-import { useState, useEffect } from 'preact/hooks'
+// Metas del año en carteles, el plan por trimestres y el detalle de cada una.
+import { useState } from 'preact/hooks'
 import * as datos from './datos.js'
 import { hoy, suma, mes, mesCorto, mesLargo, may, trim, dif, diaCorto, L } from './fecha.js'
-import { INI, FIN, AÑO, estado, lee, balance, parteEsperada, cifra, num, valor, consejos } from './calculo.js'
+import { INI, FIN, AÑO, estado, lee, parteEsperada, cifra, num, valor } from './calculo.js'
 import { AMBITOS, METAS, ambito } from './ambitos.js'
-import { Icono, Ico, Punto, Bloque, col, icoM, icoA, Titulo, Texto, Elige, EligeAmbito, abreHoja, cierraHoja, aviso, borra, aNum, deNum, ve, toque, Vacio } from './ui.jsx'
-import { Anillo, Rueda, Linea, Barras } from './graficos.jsx'
+import { Icono, Bloque, Titulo, Texto, Elige, EligeAmbito, abreHoja, cierraHoja, aviso, borra, aNum, deNum, ve, toque, Vacio, Lados } from './ui.jsx'
+import { Img, eligeImagen, corto, Volver } from './tablero.jsx'
+import { imagenDe, porque } from './vision.js'
+import { Linea, Barras } from './graficos.jsx'
 import { Estado } from './semana.jsx'
 import { apunta, REG } from './registros.jsx'
 
 const NT = ['Primer trimestre', 'Segundo trimestre', 'Tercer trimestre', 'Cuarto trimestre'], REGDE = { movil: null, cierre: null }
 const apuntaMeta = m => m.src ? REG[m.src] ? m.src === 'asignatura' ? ve('#/registro/asignatura') : apunta(m.src) : ve('#/hoy') : apunta('valor', { fijo: { m: m.id }, t: m.t })
 
+const LADOS = [['metas', 'Mis metas', '#/metas'], ['plan', 'Plan del año', '#/plan']]
 export function Metas({ D, f }) {
-  const [z, pz] = useState(null), B = balance(D, f), M = [...D.de('meta')].sort((a, b) => a.o - b.o), foco = M.filter(m => m.foco), a = D.uno('ajustes') ?? {}, hay = B.some(b => b.p != null), t = f < INI ? 0 : trim(f)
-  const resto = M.filter(m => z ? m.a === z : !m.foco)
-  return <div class="pagina"><Titulo t="Metas" s={`${NT[t]} de ${AÑO}`} accion={<button class="boton lleno" onClick={nuevaMeta}><Icono n="mas" t={18} />Meta</button>} />
-    {!z && foco.length > 0 && <div class="carril focos-m">{foco.map(m => <Tarjeta key={m.id} D={D} m={m} f={f} />)}</div>}
-    <div class="balance tarjeta"><Rueda a={B} elige={z} ve={x => pz(z === x ? null : x)} /><div><h2>Equilibrio</h2><p class="sub">{hay ? 'Lo cumplido en 7 días y el ritmo de tus metas.' : 'Se llena con tus primeros días. Cada pétalo es un ámbito.'}</p><div class="leyenda">{B.map(b => <button class={z ? z === b.id ? 'on' : 'apagado' : ''} aria-pressed={z === b.id} onClick={() => pz(z === b.id ? null : b.id)}><Punto a={b.id} />{b.t}<strong>{b.p == null ? '—' : Math.round(b.p * 100) + ' %'}</strong></button>)}</div></div></div>
-    {resto.length > 0 && <Bloque t={z ? ambito(z).t : foco.length ? 'El resto del año' : 'Todas'} accion={z && <button class="enlace" onClick={() => pz(null)}>Ver todas</button>}><ul class="metas">{resto.sort((x, y) => AMBITOS.findIndex(k => k.id === x.a) - AMBITOS.findIndex(k => k.id === y.a)).map(m => <Fila key={m.id} D={D} m={m} f={f} />)}</ul></Bloque>}
-    <a class="vision-p" href="#/vision" data-tema="oscuro"><small>Mi visión</small><strong>{a.palabras?.length ? a.palabras.join(', ') : 'Cómo quiero que se sienta 2027'}</strong><span>{a.palabras?.length ? 'Abrir el tablero' : 'Palabras e imágenes de tu año'}<Icono n="der" t={18} /></span></a>
+  const [z, pz] = useState(null), M = [...D.de('meta')].sort((a, b) => (b.foco ?? 0) - (a.foco ?? 0) || a.o - b.o), Z = AMBITOS.filter(a => M.some(m => m.a === a.id)), l = M.filter(m => !z || m.a === z), foco = z ? [] : l.filter(m => m.foco), resto = l.filter(m => !foco.includes(m))
+  return <div class="pagina"><Lados v="metas" op={LADOS} /><Titulo t="Metas" s={foco.length || z ? null : `Mi ${AÑO}`} accion={<button class="redondo" onClick={nuevaMeta} aria-label="Añadir meta"><Icono n="mas" /></button>} />
+    {Z.length > 1 && <div class="carril filtros" role="group" aria-label="Ámbito"><button class={z ? '' : 'on'} aria-pressed={!z} onClick={() => pz(null)}>Todas</button>{Z.map(a => <button key={a.id} class={z === a.id ? 'on' : ''} aria-pressed={z === a.id} onClick={() => pz(a.id)}>{a.t}</button>)}</div>}
+    {foco.length > 0 && <Bloque t="Foco de este trimestre"><div class="posters foco">{foco.map(m => <Poster key={m.id} D={D} m={m} f={f} />)}</div></Bloque>}
+    {resto.length > 0 && <Bloque t={z ? ambito(z).t : foco.length ? 'El resto del año' : 'Todas'}><div class="posters">{resto.map(m => <Poster key={m.id} D={D} m={m} f={f} />)}</div></Bloque>}
     {!M.length && <Vacio t="Aún no hay metas" x="Empieza por una o dos. Siempre puedes añadir más." accion={<button class="boton lleno" onClick={nuevaMeta}>Añadir la primera</button>} />}
   </div>
 }
-const Via = ({ p, e }) => <div class="via"><i style={{ width: Math.max(p > 0 ? 6 : 0, Math.min(1, p) * 100) + '%' }} />{e > .02 && e < .98 && <b style={{ left: e * 100 + '%' }} title="Lo que tocaría hoy" />}</div>
+const Via = ({ p, e }) => <div class="via"><i style={{ width: Math.max(p > 0 ? 5 : 0, Math.min(1, p) * 100) + '%' }} />{e > .02 && e < .98 && <b style={{ left: e * 100 + '%' }} title="Lo que tocaría hoy" />}</div>
 const meta_ = m => m.tipo === 'hitos' ? null : m.src === 'asignatura' && !m.fin ? 'Todas' : m.tipo === 'suelo' ? num(m.fin) : cifra(m, m.fin)
-function Fila({ D, m, f }) { const s = estado(D, m, f), l = lee(D, m, f, s), sin = s.est === 'pre' || s.est === 'sin'; return <li><button style={col(m.a)} onClick={() => ve('#/meta/' + m.id)}><span class="fila-b"><Ico n={icoM(m)} />{!sin && <Estado s={s.est} />}</span><strong>{m.t}</strong><b>{sin ? meta_(m) ?? `${s.hitos} pasos` : l.g}</b><em>{sin ? { mes: 'cada mes', suelo: 'visitas como mínimo', hitos: 'por delante' }[m.tipo] ?? 'es la meta' : l.t}</em><Via p={s.p} /></button></li> }
-function Tarjeta({ D, m, f }) { const s = estado(D, m, f), l = lee(D, m, f, s), sin = s.v == null && m.tipo !== 'hitos'; return <button class="foco-m" onClick={() => ve('#/meta/' + m.id)} style={col(m.a)}><span class="fila-b"><Ico n={icoM(m)} t={24} /><Estado s={s.est} /></span><strong>{m.t}</strong><b>{sin ? meta_(m) : l.g}</b><em>{sin ? 'es la meta. ' + l.t : l.t}</em><Via p={s.p} e={s.pe ?? (m.tipo === 'mes' ? s.e / m.fin : null)} />{s.sig && <small>Ahora toca: {s.sig.charAt(0).toLowerCase() + s.sig.slice(1)}</small>}</button> }
+/** Una meta como cartel: su imagen, dónde estás y a dónde vas. */
+function Poster({ D, m, f }) { const s = estado(D, m, f), l = lee(D, m, f, s), sin = s.est === 'pre' || s.est === 'sin'; return <a class="t poster" href={'#/meta/' + m.id}><Img n={imagenDe(m)} />{!sin && <Estado s={s.est} />}<span class="t-x"><em>{m.t}</em><strong>{sin ? corto(m) || `${s.hitos} pasos` : l.g}</strong>{!sin && <em class="de">{l.t}</em>}<Via p={s.p} /></span></a> }
+
+/** El año por trimestres: todos los pasos de todas las metas, listos para tachar. */
+export function Plan({ D, f }) {
+  const ahora = f < INI ? 0 : trim(f), [q, pq] = useState(ahora), M = [...D.de('meta')].sort((a, b) => (b.foco ?? 0) - (a.foco ?? 0) || a.o - b.o), G = [0, 1, 2, 3].map(t => { const x = M.flatMap(m => (m.h ?? []).filter(y => y.q === t + 1)); return { n: x.length, ok: x.filter(y => y.ok).length } }), l = M.map(m => ({ m, x: (m.h ?? []).map((y, i) => [y, i]).filter(([y]) => y.q === q + 1) })).filter(x => x.x.length)
+  const marca = (m, i) => { toque(); datos.cambia(m.id, { h: m.h.map((x, j) => j === i ? { ...x, ok: x.ok ? undefined : f } : x) }) }
+  return <div class="pagina"><Lados v="plan" op={LADOS} /><Titulo t="Plan del año" />
+    <div class="trimestres" role="tablist" aria-label="Trimestre">{G.map((g, t) => <button role="tab" aria-selected={q === t} class={q === t ? 'on' : ''} onClick={() => pq(t)}><strong>{['Ene', 'Abr', 'Jul', 'Oct'][t]}</strong><small>{['a mar', 'a jun', 'a sep', 'a dic'][t]}</small><i><b style={{ width: (g.n ? g.ok / g.n : 0) * 100 + '%' }} /></i></button>)}</div>
+    <p class="sub plan-r">{G[q].n ? `${G[q].ok} de ${G[q].n} pasos hechos${q === ahora ? ' en este trimestre' : ''}` : 'Sin pasos en este trimestre'}</p>
+    <div class="plan">{l.map(({ m, x }) => <section key={m.id}><a href={'#/meta/' + m.id}><Img n={imagenDe(m)} /><span><strong>{m.t}</strong><em>{corto(m) || `${m.h.length} pasos`}</em></span><Icono n="der" t={18} /></a><ul class="tareas">{x.map(([y, i]) => <li class={y.ok ? 'ok' : ''} key={y.t}><button class="check" role="checkbox" aria-checked={!!y.ok} aria-label={y.t} onClick={() => marca(m, i)}>{y.ok && <Icono n="si" t={20} />}</button><button class="texto" onClick={() => editaPaso(m, i)}>{y.t}</button></li>)}</ul></section>)}</div>
+  </div>
+}
 
 export function Meta({ D, id, f }) {
   const m = D.uno(id), [nuevo, pn] = useState(''); if (!m) return <Vacio t="Esa meta ya no existe" x="Puede que la hayas borrado." accion={<a class="boton lleno" href="#/metas">Ver mis metas</a>} />
   const s = estado(D, m, f), l = lee(D, m, f, s), h = m.h ?? [], ponH = x => datos.cambia(m.id, { h: x }), nf = D.de('meta').filter(x => x.foco).length, marcaH = i => { toque(); ponH(h.map((x, j) => j === i ? { ...x, ok: x.ok ? undefined : f } : x)) }
   const plan = x => (m.ini ?? 0) + (s.fin - (m.ini ?? 0)) * parteEsperada(m, x), regs = D.de('valor').filter(x => x.m === m.id).sort((a, b) => a.f < b.f ? 1 : -1), D0 = serie(D, m, f)
-  return <div class="pagina estrecha"><Titulo t={m.t} s={m.d || ambito(m.a).t} atras accion={<button class="redondo" onClick={() => editaMeta(m)} aria-label="Editar meta"><Icono n="edita" /></button>} />
-    <div class="meta-h" style={col(m.a)}><span class="fila-b"><Ico n={icoM(m)} t={26} /><Estado s={s.est} /></span><strong>{s.v == null && m.tipo !== 'hitos' ? meta_(m) : l.g}</strong><p>{l.t}</p><Via p={s.p} e={s.pe} /><span class="fila-b"><small>{Math.round(s.p * 100)} % del camino</small>{meta_(m) && <small>Meta: {meta_(m)}</small>}</span></div>
+  return <div class="pagina estrecha meta-p"><section class="portada baja"><Img n={imagenDe(m)} pronto /><Volver a="#/metas" /><div class="sobre-d"><button class="redondo sobre" onClick={() => eligeImagen('Imagen de la meta', n => datos.cambia(m.id, { img: n }))} aria-label="Cambiar imagen"><Icono n="foto" /></button><button class="redondo sobre" onClick={() => editaMeta(m)} aria-label="Editar meta"><Icono n="edita" /></button></div><div class="portada-x"><p>{ambito(m.a).t}</p><h1>{m.t}</h1></div></section>
+    <div class="meta-h"><span class="fila-b"><strong>{s.v == null && m.tipo !== 'hitos' ? corto(m) || meta_(m) : l.g}</strong><Estado s={s.est} /></span><Via p={s.p} e={s.pe} /><span class="fila-b"><small>{l.t}</small><small>{Math.round(s.p * 100)} %</small></span></div>
+    <label class="frase-v"><span>Por qué lo quiero</span><Texto filas={2} v={porque(m)} pon={v => datos.cambia(m.id, { pq: v.trim() })} placeholder="Escribe tu razón de verdad" /></label>
     {(m.tipo !== 'hitos') && <div class="tarjeta">
-      {m.tipo === 'mes' ? <Barras c={m.a} uni={m.uni} et={m.uni === '€' ? 'Euros' : may(m.uni)} d={Array.from({ length: 12 }, (_, i) => { const x = `${AÑO}-${String(i + 1).padStart(2, '0')}`, r = m.src ? D.de(m.src) : D.de('valor').filter(y => y.m === m.id); return { t: mesCorto(x + '-01').charAt(0).toUpperCase(), l: may(mesLargo(x + '-01')), v: r.filter(y => mes(y.f) === x).reduce((a, y) => a + y.v, 0), r: m.fin * m.q[Math.floor(i / 3)], ahora: x === mes(f) } })} />
-        : m.tipo !== 'hitos' && m.tipo !== 'suelo' && s.fin > 0 && <Linea d={D0} c={m.a} uni={m.uni} dec={m.dec ?? 0} et={m.d || m.t} meta={plan} desde={D0[0]?.f < INI ? D0[0].f : INI} hasta={FIN} />}
+      {m.tipo === 'mes' ? <Barras  uni={m.uni} et={m.uni === '€' ? 'Euros' : may(m.uni)} d={Array.from({ length: 12 }, (_, i) => { const x = `${AÑO}-${String(i + 1).padStart(2, '0')}`, r = m.src ? D.de(m.src) : D.de('valor').filter(y => y.m === m.id); return { t: mesCorto(x + '-01').charAt(0).toUpperCase(), l: may(mesLargo(x + '-01')), v: r.filter(y => mes(y.f) === x).reduce((a, y) => a + y.v, 0), r: m.fin * m.q[Math.floor(i / 3)], ahora: x === mes(f) } })} />
+        : m.tipo !== 'hitos' && m.tipo !== 'suelo' && s.fin > 0 && <Linea d={D0}  uni={m.uni} dec={m.dec ?? 0} et={m.d || m.t} meta={plan} desde={D0[0]?.f < INI ? D0[0].f : INI} hasta={FIN} />}
       {m.tipo !== 'hitos' && <div class="acciones"><button class="boton lleno" onClick={() => apuntaMeta(m)}><Icono n="mas" t={18} />{m.src === 'movil' || m.src === 'cierre' ? 'Se apunta en Hoy' : m.src === 'asignatura' ? 'Mis asignaturas' : 'Apuntar'}</button>{m.src && REG[m.src] && m.src !== 'asignatura' && <a class="boton" href={'#/registro/' + m.src}>Ver registros</a>}</div>}</div>}
     <Bloque t="Pasos" accion={<span class="cuenta">{s.hechos} de {h.length}</span>}>{[1, 2, 3, 4].map(q => { const x = h.map((y, i) => [y, i]).filter(([y]) => y.q === q); return x.length > 0 && <div class="trimestre" key={q}><h3>{NT[q - 1]}</h3><ul class="tareas">{x.map(([y, i]) => <li class={y.ok ? 'ok' : ''} key={y.t}><button class="check" role="checkbox" aria-checked={!!y.ok} aria-label={y.t} onClick={() => marcaH(i)}>{y.ok && <Icono n="si" t={20} />}</button><button class="texto" onClick={() => editaPaso(m, i)}>{y.t}</button></li>)}</ul></div> })}
       <form class="anade" onSubmit={e => { e.preventDefault(); if (nuevo.trim()) { ponH([...h, { q: (f < INI ? 0 : trim(f)) + 1, t: nuevo.trim() }]); pn('') } }}><input value={nuevo} onInput={e => pn(e.target.value)} placeholder="Añadir un paso" aria-label="Nuevo paso" /><button class="redondo" aria-label="Añadir paso" disabled={!nuevo.trim()}><Icono n="mas" /></button></form></Bloque>
@@ -57,7 +70,7 @@ function editaPaso(m, i) {
   abreHoja({ t: 'Editar paso', c: C })
 }
 function nuevaMeta() {
-  const C = () => <div class="formulario"><p class="sub">Elige un punto de partida. Luego cambias el nombre, la cifra y los pasos.</p><ul class="registros">{Object.entries(METAS).map(([k, m]) => <li><button onClick={() => { const { q, h, ...r } = m; editaMeta({ ...r, q, h: h.map(x => ({ ...x })), k: 'meta', pl: k, o: datos.de('meta').length }) }}><span><strong><Punto a={m.a} />{m.t}</strong><em>{m.d}</em></span><Icono n="der" t={18} /></button></li>)}<li><button onClick={() => editaMeta({ k: 'meta', a: 'negocios', t: '', tipo: 'cuenta', uni: '', fin: 10, q: [.25, .5, .75, 1], h: [], o: datos.de('meta').length })}><span><strong>Otra meta</strong><em>Desde cero</em></span><Icono n="der" t={18} /></button></li></ul></div>
+  const C = () => <div class="formulario"><p class="sub">Elige un punto de partida. Luego cambias el nombre, la cifra y los pasos.</p><ul class="registros">{Object.entries(METAS).map(([k, m]) => <li><button onClick={() => { const { q, h, ...r } = m; editaMeta({ ...r, q, h: h.map(x => ({ ...x })), k: 'meta', pl: k, o: datos.de('meta').length }) }}><span><strong>{m.t}</strong><em>{m.d}</em></span><Icono n="der" t={18} /></button></li>)}<li><button onClick={() => editaMeta({ k: 'meta', a: 'negocios', t: '', tipo: 'cuenta', uni: '', fin: 10, q: [.25, .5, .75, 1], h: [], o: datos.de('meta').length })}><span><strong>Otra meta</strong><em>Desde cero</em></span><Icono n="der" t={18} /></button></li></ul></div>
   abreHoja({ t: 'Añadir meta', c: C })
 }
 function editaMeta(m) {
@@ -83,14 +96,3 @@ export function editaHabito(h) {
   abreHoja({ t: h ? 'Editar hábito' : 'Nuevo hábito', c: C })
 }
 
-// ——— Tablero de visión ———
-const reduce = async a => { const b = await createImageBitmap(a), k = Math.min(1, 1100 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .8) }
-export function Vision({ D }) {
-  const a = D.uno('ajustes') ?? { id: 'ajustes', k: 'ajustes' }, pon = c => datos.pon({ ...a, ...c }), [p, pp] = useState(''), P = a.palabras ?? [], I = D.de('imagen')
-  const sube = async (e, z) => { const l = [...e.target.files]; e.target.value = ''; for (const x of l) { try { const id = datos.nuevoId('imagen'); await datos.ponFoto(id, await reduce(x)); datos.pon({ id, k: 'imagen', a: z }) } catch { aviso('Esa imagen no se puede leer') } } }
-  return <div class="pagina"><Titulo t="Mi visión" s="Lo que quiero haber vivido el 31 de diciembre de 2027" atras />
-    <Bloque t="Cómo quiero que se sienta"><div class="palabras">{P.map(x => <button onClick={() => pon({ palabras: P.filter(y => y !== x) })} aria-label={'Quitar ' + x}>{x}<Icono n="x" t={14} /></button>)}</div><form class="anade" onSubmit={e => { e.preventDefault(); const x = p.trim(); if (x && !P.includes(x)) pon({ palabras: [...P, x] }); pp('') }}><input value={p} onInput={e => pp(e.target.value)} placeholder="Una palabra: libre, fuerte, en calma…" aria-label="Nueva palabra" /><button class="redondo" aria-label="Añadir palabra" disabled={!p.trim()}><Icono n="mas" /></button></form></Bloque>
-    {AMBITOS.map(z => <Bloque t={<span class="con-ico"><Ico n={icoA(z.id)} a={z.id} />{z.t}</span>} c="amb" key={z.id} accion={<label class="enlace">Añadir fotos<input type="file" accept="image/*" multiple class="oculto" onChange={e => sube(e, z.id)} /></label>}><Texto filas={2} class="frase" v={a.vision?.[z.id] ?? ''} aria-label={'Visión de ' + z.t} placeholder="En diciembre de 2027…" pon={v => { const n = datos.uno('ajustes') ?? a; datos.pon({ ...n, vision: { ...(n.vision ?? {}), [z.id]: v.trim() } }) }} />
-      <div class="fotos">{I.filter(i => i.a === z.id).map(i => <Foto key={i.id} i={i} />)}</div></Bloque>)}</div>
-}
-function Foto({ i }) { const [s, ps] = useState(null); useEffect(() => { datos.foto(i.id).then(ps) }, [i.u]); return <button aria-label="Ver foto" onClick={() => abreHoja({ t: 'Foto', c: <div class="formulario"><img class="foto-g" src={s} alt="" /><button class="boton peligro" onClick={() => borra(i.id, 'Foto quitada')}>Quitar del tablero</button></div> })}>{s && <img src={s} alt="" loading="lazy" />}</button> }
