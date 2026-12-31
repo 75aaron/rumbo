@@ -1,5 +1,5 @@
 // Piezas comunes: iconos, hojas que suben desde abajo, avisos, campos.
-import { useEffect, useRef, useState, useReducer } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState, useReducer } from 'preact/hooks'
 import * as datos from './datos.js'
 import { AMBITOS } from './ambitos.js'
 import { hoy } from './fecha.js'
@@ -44,12 +44,16 @@ export function Capas() {
 }
 
 /** Texto que se guarda solo, sin botón: al parar de escribir, al salir del campo o al cerrar la app. */
+// Safari aún no sabe hacer crecer solos los cuadros de texto (field-sizing)
+const creceSolo = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')
+const crece = e => { if (!e || creceSolo) return; e.style.height = 'auto'; e.style.height = e.scrollHeight + e.offsetHeight - e.clientHeight + 'px' }
 export function Texto({ v = '', pon, filas, ...p }) {
   const [t, pt] = useState(v), r = useRef({ t: v, s: v, i: 0 }), z = r.current; z.pon = pon
   const guarda = () => { clearTimeout(z.i); if (z.t !== z.s) { z.s = z.t; z.pon(z.t) } }
   useEffect(() => { if (v !== z.s && z.t === z.s) { z.t = z.s = v; pt(v) } }, [v])
   useEffect(() => { const f = () => document.hidden && guarda(); document.addEventListener('visibilitychange', f); addEventListener('pagehide', guarda); return () => { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', guarda); guarda() } }, [])
-  const C = filas ? 'textarea' : 'input'; return <C {...p} rows={filas} value={t} onInput={e => { z.t = e.target.value; pt(z.t); clearTimeout(z.i); z.i = setTimeout(guarda, 700) }} onBlur={guarda} />
+  const n = useRef(); useLayoutEffect(() => { if (filas) crece(n.current) }, [t])
+  const C = filas ? 'textarea' : 'input'; return <C {...p} ref={n} rows={filas} value={t} onInput={e => { z.t = e.target.value; pt(z.t); clearTimeout(z.i); z.i = setTimeout(guarda, 700) }} onBlur={guarda} />
 }
 /** Admite coma o punto decimal. */
 export const aNum = t => { const s = String(t).trim().replace(/\s|€|%/g, ''), n = parseFloat(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.')); return Number.isFinite(n) ? n : null }
