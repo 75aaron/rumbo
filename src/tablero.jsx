@@ -40,12 +40,18 @@ function Frases() {
 }
 const editaPalabras = () => abreHoja({ t: 'Mis palabras', c: Palabras }), editaFrases = () => abreHoja({ t: 'Mis frases', c: Frases })
 const edita = () => abreHoja({ t: 'Mi tablero', c: <div class="opciones"><button class="opcion" onClick={() => eligeImagen('Mi foto', n => ponA({ portada: n }))}><Icono n="imagen" />Cambiar mi foto</button><button class="opcion" onClick={editaPalabras}><Icono n="corazon" />Mis palabras</button><button class="opcion" onClick={editaFrases}><Icono n="frase" />Mis frases</button><button class="opcion" onClick={nuevaZona}><Icono n="mas" />Añadir otra parte de mi vida</button><label class="opcion"><Icono n="foto" />Cargar un tablero guardado<input type="file" accept=".json,application/json" class="oculto" onChange={async e => { await traeCopia(e); cierraHoja() }} /></label></div> })
-/** Trae una copia: junta los apuntes sin pisar los tuyos y pone sus fotos donde aún no habías elegido ninguna. */
+/** Trae una copia de un archivo. */
 export async function traeCopia(e) {
-  const x = e.target.files[0]; e.target.value = ''; const c = x && leeCopia(await x.text()); if (!c) return x && aviso('Ese archivo no es una copia de Rumbo')
-  for (const [k, v] of Object.entries(c.fotos ?? {})) if (v) await datos.ponFoto(k, v); const n = datos.junta(c.regs), t = c.tablero; if (!t) return aviso(`${n} apuntes recuperados`)
-  for (const m of datos.de('meta')) if (t.metas?.[m.pl] && !m.img) datos.cambia(m.id, { img: t.metas[m.pl] })
-  const a = A(); ponA({ ...(!a.portada && t.portada ? { portada: t.portada } : {}), ...(!a.palOk && t.palabras ? { palabras: t.palabras, palOk: 1 } : {}), vision: { ...(t.vision ?? {}), ...(a.vision ?? {}) } }); aviso('Tu tablero ya tiene tus fotos')
+  const x = e.target.files[0]; e.target.value = ''; const c = x && leeCopia(await x.text()); if (!c) return x && aviso('Ese archivo no es una copia de Rumbo'); const n = await pontodo(c); aviso(c.tablero ? 'Tu tablero ya está puesto' : `${n} apuntes recuperados`)
+}
+const ajena = n => !n || n.startsWith('foto:vb-')
+/** Junta los apuntes sin pisar los tuyos. Un tablero nuevo cambia las fotos que vinieron con el anterior («vb-»), nunca las que has puesto tú. */
+export async function pontodo(c, plan = []) {
+  await Promise.all(Object.entries(c.fotos ?? {}).map(([k, v]) => v && datos.ponFoto(k, v))); datos.junta(plan); const n = datos.junta(c.regs), t = c.tablero; if (!t) return n
+  for (const m of datos.de('meta')) if (t.metas?.[m.pl] && ajena(m.img)) datos.cambia(m.id, { img: t.metas[m.pl] })
+  const a = A(); ponA({ ...(ajena(a.portada) && t.portada ? { portada: t.portada } : {}), ...(!a.palOk && t.palabras ? { palabras: t.palabras, palOk: 1 } : {}), vision: { ...(t.vision ?? {}), ...(a.vision ?? {}) } })
+  for (const i of datos.de('imagen').filter(i => i.id.startsWith('vb-') && !c.fotos[i.id])) datos.quita(i.id)
+  for (const k of await datos.fotos()) if (k.startsWith('vb-') && !c.fotos[k]) await datos.quitaFoto(k); return n
 }
 function verFoto(i) { const n = 'foto:' + i.id; abreHoja({ t: 'Foto', c: <div class="formulario"><Img n={n} c="grande" pronto /><div class="acciones izq"><button class="boton" onClick={() => { ponA({ portada: n }); cierraHoja(); aviso('Ahora es tu foto central') }}>Ponerla en el centro</button><button class="boton" onClick={() => borra(i.id, 'Foto quitada')}>Quitar</button></div></div> }) }
 function nuevaZona() {
@@ -58,7 +64,7 @@ function nuevaZona() {
 const COLUMNA = { negocios: 0, estudios: 0, relaciones: 1, mente: 1, cuerpo: 2, dinero: 2, atencion: 2 }
 export function Vision({ D, f }) {
   const a = D.uno('ajustes') ?? {}, M = [...D.de('meta')].sort((x, y) => (y.foco ?? 0) - (x.foco ?? 0) || x.o - y.o), F = [...D.de('imagen')].sort((x, y) => (x.c ?? 0) - (y.c ?? 0)), dia = f < INI ? 0 : dif(INI, f > FIN ? FIN : f) + 1, tot = dif(INI, FIN) + 1, falta = dif(f, INI), V = victorias(D, f)
-  const Z = [...AMBITOS.map(z => ({ id: z.id, t: z.t, base: 1 })).filter(z => M.some(m => m.a === z.id) || F.some(i => i.a === z.id) || a.zonas?.includes(z.id)), ...(F.some(i => i.a === 'tablero') ? [{ id: 'tablero', t: 'Más de mi vida', suelta: 1 }] : []), ...D.de('mood').map(m => ({ id: m.id, t: m.t, m }))]
+  const Z = [...AMBITOS.map(z => ({ id: z.id, t: z.t, base: 1 })).filter(z => M.some(m => m.a === z.id) || F.some(i => i.a === z.id) || a.zonas?.includes(z.id)), ...(F.some(i => i.a === 'tablero') ? [{ id: 'tablero', t: 'Más de mi vida', suelta: 1 }] : []), ...[...D.de('mood')].sort((x, y) => (x.o ?? 9) - (y.o ?? 9)).map(m => ({ id: m.id, t: m.t, m }))]
   const cols = [[], [], []], anchas = Z.filter(z => !(z.id in COLUMNA)); for (const z of Z) if (z.id in COLUMNA) cols[COLUMNA[z.id]].push(z)
   const zona = z => <Zona key={z.id} z={z} D={D} f={f} a={a} M={M.filter(m => m.a === z.id)} F={F.filter(i => i.a === z.id)} orden={z.id in COLUMNA ? Z.indexOf(z) + 1 : undefined} />
   return <div class="panel"><header class="cab"><div><h1>Mi visión</h1><p>{falta > 0 ? falta === 1 ? 'Empieza mañana' : `Empieza en ${falta} días` : f > FIN ? 'Año completado' : `Día ${dia} de ${tot}`}</p></div><div class="acciones"><button class="boton vidrio" onClick={edita}>Editar</button><a class="boton lleno" href="#/ver"><Icono n="ver" t={20} />Verla entera</a></div></header>
@@ -69,11 +75,11 @@ export function Vision({ D, f }) {
 }
 /** Una parte de la vida: cómo se ve en diciembre, sus metas con la cifra y sus fotos. */
 function Zona({ z, D, f, a, M, F, orden }) {
-  const [todo, pt] = useState(false), P = [...M.map(m => ({ m })), ...F.map(i => ({ i }))], l = todo ? P : P.slice(0, 5), frase = z.base ? textoVision(a, z.id) : z.m?.v ?? '', ponV = v => z.base ? ponA({ vision: { ...(A().vision ?? {}), [z.id]: v.trim() } }) : datos.cambia(z.id, { v: v.trim() }), larga = l.length % 2 === 1
-  return <Carta c={'zona' + (orden === 1 ? ' primera' : '')} t={z.t} style={{ order: orden }} der={<span class="fila-b">{z.m && <button class="redondo" aria-label={`Quitar ${z.t}`} onClick={() => borra(z.id, 'Quitado del tablero')}><Icono n="x" t={18} /></button>}{P.length > 0 && <Subir a={z.id} c="redondo"><Icono n="foto" t={20} /><span class="oculto">Añadir fotos a {z.t}</span></Subir>}</span>}>
+  const [todo, pt] = useState(false), P = [...M.map(m => ({ m })), ...F.map(i => ({ i }))], tope = z.base ? 5 : 12, l = todo ? P : P.slice(0, tope), frase = z.base ? textoVision(a, z.id) : z.m?.v ?? '', ponV = v => z.base ? ponA({ vision: { ...(A().vision ?? {}), [z.id]: v.trim() } }) : datos.cambia(z.id, { v: v.trim() }), larga = z.base && l.length % 2 === 1
+  return <Carta c={'zona' + (orden === 1 ? ' primera' : '') + (z.base ? '' : ' album')} t={z.t} style={{ order: orden }} der={<span class="fila-b">{z.m && <button class="redondo" aria-label={`Quitar ${z.t}`} onClick={() => borra(z.id, 'Quitado del tablero')}><Icono n="x" t={18} /></button>}{P.length > 0 && <Subir a={z.id} c="redondo"><Icono n="foto" t={20} /><span class="oculto">Añadir fotos a {z.t}</span></Subir>}</span>}>
     {!z.suelta && <Texto filas={1} v={frase} pon={ponV} placeholder="¿Cómo se ve en diciembre?" aria-label={`Mi visión de ${z.t}`} />}
     <div class="piezas">{l.map(({ m, i }, j) => m ? <a key={m.id} class={larga && !j ? 'larga' : ''} href={'#/meta/' + m.id}><Img n={imagenDe(m)} /><em>{corto(m) ? m.t : `${m.h?.length ?? 0} pasos`}</em><strong>{corto(m) || m.t}</strong><span class="via"><i style={{ width: Math.min(1, estado(D, m, f).p) * 100 + '%' }} /></span></a> : <button key={i.id} class={larga && !j ? 'larga' : ''} aria-label="Ver foto" onClick={() => verFoto(i)}><Img n={'foto:' + i.id} /></button>)}
-      {!P.length && <Subir a={z.id} c="mas-f"><Icono n="foto" t={20} />Añadir fotos</Subir>}{P.length > 5 && <button class="mas-f" onClick={() => pt(!todo)}>{todo ? 'Ver menos' : `Ver ${P.length - 5} más`}</button>}</div></Carta>
+      {!P.length && <Subir a={z.id} c="mas-f"><Icono n="foto" t={20} />Añadir fotos</Subir>}{P.length > tope && <button class="mas-f" onClick={() => pt(!todo)}>{todo ? 'Ver menos' : `Ver ${P.length - tope} más`}</button>}</div></Carta>
 }
 export const Volver = ({ a }) => <button class="redondo sobre" aria-label="Volver" onClick={() => history.length > 1 ? history.back() : ve(a)}><Icono n="izq" /></button>
 

@@ -11,6 +11,12 @@ git() { command git -c credential.helper= -c credential.helper='!gh auth git-cre
 case "$(command git config user.email)$(command git log -1 --format=%ae%ce)" in *@[!u]*|"") echo "El autor de git no usa el correo anónimo de GitHub (…@users.noreply.github.com). Cámbialo con git config user.email antes de publicar."; exit 1;; esac
 if command git grep -lE 'R1\.[A-Za-z0-9_-]{60,}' >"$T/plan"; then echo "Hay un código de plan personal en: $(cat "$T/plan"). Quítalo antes de publicar."; exit 1; fi
 
+# lo personal viaja cifrado en entrada.bin; el código que lo abre tampoco puede estar en el repositorio
+P="../Mi plan (privado)"
+if [ -f "$P/entrada.json" ]; then COD=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).codigo' "$P/entrada.json")
+  if command git grep -qiF "$COD" || command git log --format=%B | grep -qiF "$COD"; then echo "Tu código de entrada aparece en el repositorio. Quítalo antes de publicar."; exit 1; fi; fi
+node herramientas/entrada.mjs "$P"
+
 echo "1. Pruebas"
 npm test >"$T/pruebas" 2>&1 || { grep -A12 "^not ok" "$T/pruebas" | head -40; exit 1; }
 

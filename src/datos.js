@@ -35,4 +35,5 @@ export const todo = () => [...R.values()]
 export async function borraTodo() { R.clear(); I = null; V++; if (bd) for (const s of ['registros', 'fotos']) await espera(bd.transaction(s, 'readwrite').objectStore(s).clear()); oyen.forEach(f => f()) }
 export const foto = async id => bd ? espera(bd.transaction('fotos').objectStore('fotos').get(id)) : null
 export const ponFoto = (id, d) => espera(bd.transaction('fotos', 'readwrite').objectStore('fotos').put(d, id))
+export const quitaFoto = id => espera(bd.transaction('fotos', 'readwrite').objectStore('fotos').delete(id))
 export const fotos = async () => bd ? espera(bd.transaction('fotos').objectStore('fotos').getAllKeys()) : []
