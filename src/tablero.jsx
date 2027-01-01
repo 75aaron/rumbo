@@ -1,11 +1,13 @@
-// Visión: el tablero, los moodboards y la visión a pantalla completa.
+// Visión: el tablero y la visión a pantalla completa.
 import { useState, useEffect, useRef } from 'preact/hooks'
 import * as datos from './datos.js'
-import { INI, FIN, AÑO, cifra, num, victorias } from './calculo.js'
-import { AMBITOS, ambito } from './ambitos.js'
-import { MOOD, IMAGENES, PALABRAS, imagenDe, porque, fraseDe, reparte, columnas } from './vision.js'
+import { INI, FIN, AÑO, cifra, num, victorias, estado } from './calculo.js'
+import { leeCopia } from './plan.js'
+import { AMBITOS } from './ambitos.js'
+import { MOOD, IMAGENES, PALABRAS, imagenDe, porque, fraseDe } from './vision.js'
 import { dif, diaCorto } from './fecha.js'
-import { Icono, Bloque, Texto, Vacio, abreHoja, cierraHoja, aviso, borra, ve, toque, useAncho } from './ui.jsx'
+import { Icono, Texto, abreHoja, cierraHoja, aviso, borra, ve, useDatos } from './ui.jsx'
+import { Carta } from './objetos.jsx'
 
 // ——— Imágenes: las de la app o «foto:id», que vive solo en este aparato ———
 const vistas = new Map()
@@ -15,7 +17,7 @@ export function useImagen(n) {
 }
 export const Img = ({ n, c = '', pronto }) => { const s = useImagen(n), propia = n?.startsWith('foto:'); return <span class={'img ' + (propia ? 'propia ' : '') + c}>{s && <img src={s} alt="" loading={pronto ? 'eager' : 'lazy'} decoding="async" draggable={false} />}</span> }
 const reduce = async a => { const b = await createImageBitmap(a), k = Math.min(1, 1300 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .82) }
-/** Guarda fotos del carrete en el aparato. a: tablero, moodboard o «suelta» si solo sirve de portada. */
+/** Guarda fotos del carrete en el aparato. a: el área a la que pertenecen o «suelta» si solo sirve de portada. */
 export async function sube(e, a) { const l = [...e.target.files], r = []; e.target.value = ''; for (const x of l) { try { const id = datos.nuevoId('imagen'); await datos.ponFoto(id, await reduce(x)); datos.pon({ id, k: 'imagen', a, c: Date.now() + r.length }); r.push('foto:' + id) } catch { aviso('Esa imagen no se puede leer') } } if (r.length) aviso(r.length === 1 ? 'Foto añadida' : `${r.length} fotos añadidas`); return r }
 export const Subir = ({ a, c = 'boton', children, alSubir, uno }) => <label class={c}>{children}<input type="file" accept="image/*" multiple={!uno} class="oculto" onChange={async e => { const r = await sube(e, a); r.length && alSubir?.(r) }} /></label>
 export function eligeImagen(t, pon) {
@@ -37,55 +39,52 @@ function Frases() {
   return <div class="formulario"><p class="sub">Las tuyas salen mezcladas con las de la app, una distinta cada día.</p><form class="anade" onSubmit={e => { e.preventDefault(); const x = t.trim(); if (x) pon([x, ...P]); pt('') }}><input value={t} onInput={e => pt(e.target.value)} placeholder="Escribe una frase que te mueva" aria-label="Nueva frase" /><button class="redondo" aria-label="Añadir frase" disabled={!t.trim()}><Icono n="mas" /></button></form>{P.length > 0 && <ul class="lineas">{P.map(x => <li key={x}><span>{x}</span><button class="redondo" aria-label="Quitar frase" onClick={() => pon(P.filter(y => y !== x))}><Icono n="x" t={18} /></button></li>)}</ul>}</div>
 }
 const editaPalabras = () => abreHoja({ t: 'Mis palabras', c: Palabras }), editaFrases = () => abreHoja({ t: 'Mis frases', c: Frases })
-const edita = () => abreHoja({ t: 'Mi tablero', c: <div class="opciones"><Subir a="tablero" c="opcion" alSubir={cierraHoja}><Icono n="foto" />Añadir fotos al tablero</Subir><button class="opcion" onClick={() => eligeImagen('Portada', n => ponA({ portada: n }))}><Icono n="imagen" />Cambiar la portada</button><button class="opcion" onClick={editaPalabras}><Icono n="corazon" />Mis palabras</button><button class="opcion" onClick={editaFrases}><Icono n="frase" />Mis frases</button><button class="opcion" onClick={nuevoMood}><Icono n="mas" />Crear un moodboard</button></div> })
-function verFoto(i, extra) { const n = 'foto:' + i.id; abreHoja({ t: 'Foto', c: <div class="formulario"><Img n={n} c="grande" pronto /><div class="acciones izq">{extra}<button class="boton" onClick={() => { ponA({ portada: n }); cierraHoja(); aviso('Portada cambiada') }}>Usar de portada</button><button class="boton" onClick={() => borra(i.id, 'Foto quitada')}>Quitar</button></div></div> }) }
+const edita = () => abreHoja({ t: 'Mi tablero', c: <div class="opciones"><button class="opcion" onClick={() => eligeImagen('Mi foto', n => ponA({ portada: n }))}><Icono n="imagen" />Cambiar mi foto</button><button class="opcion" onClick={editaPalabras}><Icono n="corazon" />Mis palabras</button><button class="opcion" onClick={editaFrases}><Icono n="frase" />Mis frases</button><button class="opcion" onClick={nuevaZona}><Icono n="mas" />Añadir otra parte de mi vida</button><label class="opcion"><Icono n="foto" />Cargar un tablero guardado<input type="file" accept=".json,application/json" class="oculto" onChange={async e => { await traeCopia(e); cierraHoja() }} /></label></div> })
+/** Trae una copia: junta los apuntes sin pisar los tuyos y pone sus fotos donde aún no habías elegido ninguna. */
+export async function traeCopia(e) {
+  const x = e.target.files[0]; e.target.value = ''; const c = x && leeCopia(await x.text()); if (!c) return x && aviso('Ese archivo no es una copia de Rumbo')
+  for (const [k, v] of Object.entries(c.fotos ?? {})) if (v) await datos.ponFoto(k, v); const n = datos.junta(c.regs), t = c.tablero; if (!t) return aviso(`${n} apuntes recuperados`)
+  for (const m of datos.de('meta')) if (t.metas?.[m.pl] && !m.img) datos.cambia(m.id, { img: t.metas[m.pl] })
+  const a = A(); ponA({ ...(!a.portada && t.portada ? { portada: t.portada } : {}), ...(!a.palOk && t.palabras ? { palabras: t.palabras, palOk: 1 } : {}), vision: { ...(t.vision ?? {}), ...(a.vision ?? {}) } }); aviso('Tu tablero ya tiene tus fotos')
+}
+function verFoto(i) { const n = 'foto:' + i.id; abreHoja({ t: 'Foto', c: <div class="formulario"><Img n={n} c="grande" pronto /><div class="acciones izq"><button class="boton" onClick={() => { ponA({ portada: n }); cierraHoja(); aviso('Ahora es tu foto central') }}>Ponerla en el centro</button><button class="boton" onClick={() => borra(i.id, 'Foto quitada')}>Quitar</button></div></div> }) }
+function nuevaZona() {
+  const C = () => { const D = useDatos(), faltan = AMBITOS.filter(z => !D.uno('ajustes')?.zonas?.includes(z.id) && !D.de('meta').some(m => m.a === z.id) && !D.de('imagen').some(i => i.a === z.id)), [t, pt] = useState('')
+    return <form class="formulario" onSubmit={e => { e.preventDefault(); if (!t.trim()) return; datos.pon({ k: 'mood', t: t.trim() }); cierraHoja() }}>{faltan.length > 0 && <div class="elige">{faltan.map(z => <button type="button" onClick={() => { ponA({ zonas: [...(A().zonas ?? []), z.id] }); cierraHoja() }}>{z.t}</button>)}</div>}<div class="campo"><label for="mo-t">O escribe la tuya</label><input id="mo-t" value={t} onInput={e => pt(e.target.value)} placeholder="Mi casa, viajes, estilo, oficina…" /></div><div class="acciones"><button class="boton lleno" disabled={!t.trim()}>Añadir</button></div></form> }
+  abreHoja({ t: 'Otra parte de mi vida', c: C })
+}
 
-// ——— Tablero ———
+// ——— El tablero: tú en el centro y cada parte de tu vida en su recuadro ———
+const COLUMNA = { negocios: 0, estudios: 0, relaciones: 1, mente: 1, cuerpo: 2, dinero: 2, atencion: 2 }
 export function Vision({ D, f }) {
-  const a = D.uno('ajustes') ?? {}, [k, pk] = useState(0), M = [...D.de('meta')].sort((x, y) => (y.foco ?? 0) - (x.foco ?? 0) || x.o - y.o), F = D.de('imagen').filter(i => i.a === 'tablero').sort((x, y) => (y.c ?? 0) - (x.c ?? 0)), tres = useAncho('(min-width:1100px)'), dos = useAncho('(min-width:680px)'), n = tres ? 3 : dos ? 2 : 1
-  const piezas = []; M.forEach((m, i) => { piezas.push({ m }); const x = F[Math.floor(i / 2)]; if (i % 2 === 0 && x) piezas.push({ i: x }) }); F.slice(Math.ceil(M.length / 2)).forEach(i => piezas.push({ i }))
-  const T = reparte(piezas), cols = columnas(T, n), dia = f < INI ? 0 : dif(INI, f > FIN ? FIN : f) + 1, tot = dif(INI, FIN) + 1, falta = dif(f, INI)
-  const V = victorias(D, f), moods = [...AMBITOS.map(z => ({ id: z.id, t: z.t })), ...D.de('mood').map(m => ({ id: m.id, t: m.t }))]
-  const una = ([p, forma], j) => forma === 'frase' ? <button key={p} class="t-frase" onClick={() => { toque(); pk(k + 1) }} aria-label="Ver otra frase"><strong>{fraseDe(f, a.frases, k + (p === 'frase' ? 0 : 11))}</strong><span>Otra frase<Icono n="der" t={16} /></span></button>
-    : forma === 'palabras' ? <button key="pal" class="t-palabras" onClick={editaPalabras} aria-label="Editar mis palabras">{palabrasDe(a).map(x => <span>{x}</span>)}</button>
-      : p.m ? <button key={p.m.id} class={'t ' + forma} onClick={() => ve('#/meta/' + p.m.id)}><Img n={imagenDe(p.m)} /><span class="t-x">{corto(p.m) && forma !== 'tercio' ? <><em>{p.m.t}</em><strong>{corto(p.m)}</strong></> : <strong>{p.m.t}</strong>}</span></button>
-        : <button key={p.i.id} class={'t ' + forma} aria-label="Ver foto" onClick={() => verFoto(p.i)}><Img n={'foto:' + p.i.id} /></button>
-  return <div class="pagina vision">
-    <section class="portada"><Img n={a.portada ?? 'numeros'} pronto /><div class="portada-x"><p>{falta > 0 ? falta === 1 ? 'Empieza mañana' : `Empieza en ${falta} días` : f > FIN ? 'Año completado' : `Día ${dia} de ${tot}`}</p><h1>{a.nombre ? `${a.nombre}, este es tu ${AÑO}` : `Este es tu ${AÑO}`}</h1><i class="ano-v" aria-hidden="true"><b style={{ width: dia / tot * 100 + '%' }} /></i><div class="portada-b"><a class="boton lleno" href="#/ver"><Icono n="ver" t={20} />Ver mi visión</a><button class="boton" onClick={edita}>Editar</button></div></div></section>
-    <div class="tablero" style={{ '--n': n }}>{cols.map((c, i) => <div key={i}>{c.map((t, j) => <div class="trozo" key={j}>{t.map(una)}</div>)}</div>)}</div>
-    <Bloque t="Moodboards" accion={<button class="enlace" onClick={nuevoMood}>Crear</button>}><div class="carril moods">{moods.map(m => <a key={m.id} href={'#/mood/' + m.id}><Cartel D={D} id={m.id} /><strong>{m.t}</strong></a>)}</div></Bloque>
-    <Bloque t="Victorias" accion={V.length > 0 && <span class="cuenta">{V.length}</span>}>{V.length ? <ul class="victorias">{V.slice(0, 12).map(v => <li key={v.t + v.s}><Icono n={v.n} t={22} /><strong>{v.t}</strong><em>{v.s}{v.f ? ` · ${diaCorto(v.f)}` : ''}</em></li>)}</ul> : <a class="hueco-v" href="#/hoy"><Icono n="trofeo" t={28} /><strong>Tu primera victoria está a un día de distancia</strong><em>Cada paso que termines y cada hábito que aguantes se cuelga aquí.</em></a>}</Bloque>
+  const a = D.uno('ajustes') ?? {}, M = [...D.de('meta')].sort((x, y) => (y.foco ?? 0) - (x.foco ?? 0) || x.o - y.o), F = [...D.de('imagen')].sort((x, y) => (x.c ?? 0) - (y.c ?? 0)), dia = f < INI ? 0 : dif(INI, f > FIN ? FIN : f) + 1, tot = dif(INI, FIN) + 1, falta = dif(f, INI), V = victorias(D, f)
+  const Z = [...AMBITOS.map(z => ({ id: z.id, t: z.t, base: 1 })).filter(z => M.some(m => m.a === z.id) || F.some(i => i.a === z.id) || a.zonas?.includes(z.id)), ...(F.some(i => i.a === 'tablero') ? [{ id: 'tablero', t: 'Más de mi vida', suelta: 1 }] : []), ...D.de('mood').map(m => ({ id: m.id, t: m.t, m }))]
+  const cols = [[], [], []], anchas = Z.filter(z => !(z.id in COLUMNA)); for (const z of Z) if (z.id in COLUMNA) cols[COLUMNA[z.id]].push(z)
+  const zona = z => <Zona key={z.id} z={z} D={D} f={f} a={a} M={M.filter(m => m.a === z.id)} F={F.filter(i => i.a === z.id)} orden={z.id in COLUMNA ? Z.indexOf(z) + 1 : undefined} />
+  return <div class="panel"><header class="cab"><div><h1>Mi visión</h1><p>{falta > 0 ? falta === 1 ? 'Empieza mañana' : `Empieza en ${falta} días` : f > FIN ? 'Año completado' : `Día ${dia} de ${tot}`}</p></div><div class="acciones"><button class="boton vidrio" onClick={edita}>Editar</button><a class="boton lleno" href="#/ver"><Icono n="ver" t={20} />Verla entera</a></div></header>
+    <div class="tablon">{cols.map((c, i) => <div key={i}>{i === 1 && <Carta c="yo" style={{ order: 0 }}><Img n={a.portada ?? 'numeros'} pronto c={a.portada ? 'llena-y' : ''} /><span class="velo-y" /><div class="yo-x"><h2>{a.nombre ? `${a.nombre}, este es tu ${AÑO}` : `Este es tu ${AÑO}`}</h2><div class="palabras-y">{palabrasDe(a).map(x => <button key={x} onClick={editaPalabras}>{x}</button>)}</div>{!a.portada && <button class="boton lleno" onClick={() => eligeImagen('Mi foto', n => ponA({ portada: n }))}><Icono n="foto" t={20} />Poner mi foto</button>}</div></Carta>}{c.map(zona)}</div>)}</div>
+    {anchas.map(zona)}
+    <Carta t="Victorias" der={V.length > 0 && <span class="cuenta">{V.length}</span>}>{V.length ? <ul class="victorias">{V.slice(0, 12).map(v => <li key={v.t + v.s}><Icono n={v.n} t={22} /><strong>{v.t}</strong><em>{v.s}{v.f ? ` · ${diaCorto(v.f)}` : ''}</em></li>)}</ul> : <p class="nota">Cada paso que termines y cada hábito que aguantes se cuelga aquí.</p>}</Carta>
   </div>
 }
-
-// ——— Moodboards ———
-const fotosDe = (D, id) => D.de('imagen').filter(i => i.a === id).sort((x, y) => (y.c ?? 0) - (x.c ?? 0)), base = (a, id) => (MOOD[id]?.i ?? []).filter(n => !a?.fuera?.includes(id + '/' + n))
-const imagenesDe = (D, id) => [...fotosDe(D, id).map(i => 'foto:' + i.id), ...base(D.uno('ajustes'), id)]
-function Cartel({ D, id }) { const l = imagenesDe(D, id).slice(0, 3); return <span class={'cartel n' + l.length}>{l.length ? l.map(n => <Img key={n} n={n} />) : <Icono n="foto" t={30} />}</span> }
-function nuevoMood() {
-  const C = () => { const [t, pt] = useState(''); return <form class="formulario" onSubmit={e => { e.preventDefault(); if (!t.trim()) return; const r = datos.pon({ k: 'mood', t: t.trim() }); cierraHoja(); ve('#/mood/' + r.id) }}><div class="campo"><label for="mo-t">¿De qué va?</label><input id="mo-t" value={t} onInput={e => pt(e.target.value)} placeholder="Mi casa, viajes, estilo, oficina…" autofocus /></div><div class="acciones"><button class="boton lleno" disabled={!t.trim()}>Crear moodboard</button></div></form> }
-  abreHoja({ t: 'Nuevo moodboard', c: C })
-}
-export function Mood({ D, id }) {
-  const a = D.uno('ajustes') ?? {}, z = MOOD[id] && ambito(id), m = z ?? D.uno(id); if (!m) return <Vacio t="Ese moodboard ya no existe" x="Puede que lo hayas borrado." accion={<a class="boton lleno" href="#/vision">Volver a mi visión</a>} />
-  const F = fotosDe(D, id), B = base(a, id), l = [...F.map(i => ({ n: 'foto:' + i.id, i })), ...B.map(n => ({ n }))], [p, ...r] = l, M = D.de('meta').filter(x => x.a === id), frase = z ? textoVision(a, id) : m.v ?? '', ponV = v => z ? ponA({ vision: { ...(A().vision ?? {}), [id]: v.trim() } }) : datos.cambia(id, { v: v.trim() })
-  const abre = x => x.i ? verFoto(x.i) : abreHoja({ t: 'Imagen', c: <div class="formulario"><Img n={x.n} c="grande" pronto /><div class="acciones izq"><button class="boton" onClick={() => { ponA({ portada: x.n }); cierraHoja(); aviso('Portada cambiada') }}>Usar de portada</button><button class="boton" onClick={() => { const v = a.fuera ?? []; ponA({ fuera: [...v, id + '/' + x.n] }); cierraHoja(); aviso('Imagen quitada', ['Deshacer', () => ponA({ fuera: v })]) }}>Quitar</button></div></div> })
-  return <div class="pagina mood"><section class="portada baja"><Img n={p?.n ?? 'brujula'} pronto /><Volver a="#/vision" />{!z && <button class="redondo sobre der" aria-label="Borrar moodboard" onClick={() => { const d = datos.quita(id); ve('#/vision'); aviso('Moodboard borrado', ['Deshacer', d]) }}><Icono n="borra" /></button>}<div class="portada-x"><p>Moodboard</p><h1>{m.t}</h1></div></section>
-    <label class="frase-v"><span>En diciembre de {AÑO}</span><Texto filas={2} v={frase} pon={ponV} placeholder="Escribe cómo se ve cuando lo has conseguido" aria-label={'Mi visión de ' + m.t} /></label>
-    <div class="mosaico">{r.slice(0, 1).map(x => <button key={x.n} onClick={() => abre(x)} aria-label="Ver imagen"><Img n={x.n} /></button>)}<Subir a={id} c="anade-f"><Icono n="foto" t={28} /><strong>Añadir fotos</strong><em>Se quedan solo en este aparato</em></Subir>{r.slice(1).map((x, i) => <button key={x.n} class={i % 3 === 0 ? 'al' : ''} onClick={() => abre(x)} aria-label="Ver imagen"><Img n={x.n} /></button>)}{p && <button class="al" onClick={() => abre(p)} aria-label="Ver imagen"><Img n={p.n} /></button>}</div>
-    {M.length > 0 && <Bloque t="Para llegar ahí"><div class="posters">{M.map(x => <a key={x.id} class="t" href={'#/meta/' + x.id}><Img n={imagenDe(x)} /><span class="t-x">{corto(x) && <em>{x.t}</em>}<strong>{corto(x) || x.t}</strong></span></a>)}</div></Bloque>}
-  </div>
+/** Una parte de la vida: cómo se ve en diciembre, sus metas con la cifra y sus fotos. */
+function Zona({ z, D, f, a, M, F, orden }) {
+  const [todo, pt] = useState(false), P = [...M.map(m => ({ m })), ...F.map(i => ({ i }))], l = todo ? P : P.slice(0, 5), frase = z.base ? textoVision(a, z.id) : z.m?.v ?? '', ponV = v => z.base ? ponA({ vision: { ...(A().vision ?? {}), [z.id]: v.trim() } }) : datos.cambia(z.id, { v: v.trim() }), larga = l.length % 2 === 1
+  return <Carta c={'zona' + (orden === 1 ? ' primera' : '')} t={z.t} style={{ order: orden }} der={<span class="fila-b">{z.m && <button class="redondo" aria-label={`Quitar ${z.t}`} onClick={() => borra(z.id, 'Quitado del tablero')}><Icono n="x" t={18} /></button>}{P.length > 0 && <Subir a={z.id} c="redondo"><Icono n="foto" t={20} /><span class="oculto">Añadir fotos a {z.t}</span></Subir>}</span>}>
+    {!z.suelta && <Texto filas={1} v={frase} pon={ponV} placeholder="¿Cómo se ve en diciembre?" aria-label={`Mi visión de ${z.t}`} />}
+    <div class="piezas">{l.map(({ m, i }, j) => m ? <a key={m.id} class={larga && !j ? 'larga' : ''} href={'#/meta/' + m.id}><Img n={imagenDe(m)} /><em>{corto(m) ? m.t : `${m.h?.length ?? 0} pasos`}</em><strong>{corto(m) || m.t}</strong><span class="via"><i style={{ width: Math.min(1, estado(D, m, f).p) * 100 + '%' }} /></span></a> : <button key={i.id} class={larga && !j ? 'larga' : ''} aria-label="Ver foto" onClick={() => verFoto(i)}><Img n={'foto:' + i.id} /></button>)}
+      {!P.length && <Subir a={z.id} c="mas-f"><Icono n="foto" t={20} />Añadir fotos</Subir>}{P.length > 5 && <button class="mas-f" onClick={() => pt(!todo)}>{todo ? 'Ver menos' : `Ver ${P.length - 5} más`}</button>}</div></Carta>
 }
 export const Volver = ({ a }) => <button class="redondo sobre" aria-label="Volver" onClick={() => history.length > 1 ? history.back() : ve(a)}><Icono n="izq" /></button>
 
 // ——— Mi visión a pantalla completa ———
 export function Ver({ D, f }) {
   const a = D.uno('ajustes') ?? {}, M = [...D.de('meta')].sort((x, y) => (y.foco ?? 0) - (x.foco ?? 0) || x.o - y.o), S = [{ n: a.portada ?? 'numeros', p: `Mi ${AÑO}`, t: palabrasDe(a).slice(0, 4).join('. ') + '.' }, ...M.map(m => ({ n: imagenDe(m), p: corto(m) ? m.t : 'Mi meta', t: corto(m) || m.t, x: porque(m) })), { n: 'puerta', p: 'Y ahora, a por hoy', t: fraseDe(f, a.frases), fin: 1 }]
-  const [i, pi] = useState(0), [para, pp] = useState(false), t0 = useRef(0), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, s = S[Math.min(i, S.length - 1)], ult = i >= S.length - 1, sal = () => history.length > 1 ? history.back() : ve('#/vision'), va = d => pi(x => Math.max(0, Math.min(S.length - 1, x + d)))
+  const [i, pi] = useState(0), [para, pp] = useState(false), t0 = useRef(0), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, s = S[Math.min(i, S.length - 1)], ult = i >= S.length - 1, sal = () => history.length > 1 ? history.back() : ve('#/inicio'), va = d => pi(x => Math.max(0, Math.min(S.length - 1, x + d)))
   useEffect(() => { if (para || ult || quieto) return; const x = setTimeout(() => va(1), 5200); return () => clearTimeout(x) }, [i, para, ult])
   useEffect(() => { const k = e => { if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); va(1) } if (e.key === 'ArrowLeft') va(-1); if (e.key === 'Escape') sal() }; addEventListener('keydown', k); document.documentElement.classList.add('con-hoja'); return () => { removeEventListener('keydown', k); document.documentElement.classList.remove('con-hoja') } }, [])
   return <div class={'ver' + (para ? ' para' : '')} role="region" aria-roledescription="presentación" aria-label="Mi visión" onPointerDown={() => { t0.current = Date.now(); pp(true) }} onPointerCancel={() => pp(false)} onPointerUp={e => { pp(false); if (e.target.closest('a,button') || Date.now() - t0.current > 350) return; const b = e.currentTarget.getBoundingClientRect(); va(e.clientX - b.left < b.width * .32 ? -1 : 1) }}>
     <Img key={s.n + i} n={s.n} pronto />{S[i + 1] && <span class="previa"><Img n={S[i + 1].n} pronto /></span>}
     <div class="tramos" aria-hidden="true">{S.map((_, j) => <i class={j < i ? 'ya' : j === i ? 'va' : ''}><b key={j === i ? i : 'q'} /></i>)}</div><button class="redondo sobre der" aria-label="Cerrar" onClick={sal}><Icono n="x" /></button>
-    <div class="ver-x" key={i} aria-live="polite"><p>{s.p}</p><h1>{s.t}</h1>{s.x && <em>{s.x}</em>}{s.fin && <a class="boton lleno ancho" href="#/hoy">Empezar el día</a>}</div></div>
+    <div class="ver-x" key={i} aria-live="polite"><p>{s.p}</p><h1>{s.t}</h1>{s.x && <em>{s.x}</em>}{s.fin && <a class="boton lleno ancho" href="#/inicio">Empezar el día</a>}</div></div>
 }

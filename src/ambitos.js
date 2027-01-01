@@ -40,6 +40,7 @@ const TODOS = [1, 2, 3, 4, 5, 6, 7]
 export const HABITOS = {
   entrenar: { a: 'cuerpo', t: 'Entrenar', tipo: 'si', dias: [1, 3, 5, 6], auto: 'entreno', anc: 'Según la rutina de hoy', on: 1 },
   proteina: { a: 'cuerpo', t: 'Proteína', tipo: 'num', obj: 110, uni: 'g', paso: 10, dias: TODOS, anc: 'Repartida en 4 comidas', on: 1 },
+  agua: { a: 'cuerpo', t: 'Agua', tipo: 'num', obj: 2000, uni: 'ml', paso: 250, dias: TODOS, anc: 'Un vaso al despertar y otro en cada comida', on: 1 },
   dormir: { a: 'cuerpo', t: 'Dormir 7,5 h o más', tipo: 'num', obj: 7.5, uni: 'h', dias: TODOS, auto: 'sueno', anc: 'Sale de tu registro de la mañana', on: 1 },
   negocio: { a: 'negocios', t: 'Una hora de foco en mis negocios', tipo: 'si', dias: [1, 2, 3, 5, 6], anc: 'Con el móvil en otra habitación', on: 1 },
   publicar: { a: 'negocios', t: 'Publicar un vídeo', tipo: 'si', veces: 4, auto: 'video', anc: 'Grabados en tanda el fin de semana', on: 1 },
@@ -51,7 +52,7 @@ export const HABITOS = {
   contacto: { a: 'relaciones', t: 'Ver o llamar a alguien mío', tipo: 'si', veces: 2, auto: 'contacto', anc: 'Una llamada en el camino de vuelta cuenta', on: 2 },
 }
 /** Qué hábitos empujan cada meta: sirve para proponerlos al elegir metas. */
-export const EMPUJA = { app: ['negocio'], tienda: ['negocio'], venta: ['negocio'], audiencia: ['publicar'], suelo: ['publicar'], musculo: ['entrenar', 'proteina', 'dormir'], fondeo: ['plan'], curso: ['estudiar'], leer: ['leer'], cercanos: ['contacto'], calma: ['cierre'], movil: ['movil'] }
+export const EMPUJA = { app: ['negocio'], tienda: ['negocio'], venta: ['negocio'], audiencia: ['publicar'], suelo: ['publicar'], musculo: ['entrenar', 'proteina', 'agua', 'dormir'], fondeo: ['plan'], curso: ['estudiar'], leer: ['leer'], cercanos: ['contacto'], calma: ['cierre'], movil: ['movil'] }
 const E = (n, s, a, b) => ({ n, s, r: [a, b] })
 export const RUTINAS = [
   { id: 'rut-ta', t: 'Torso A', dia: 1, ej: [E('Press de banca', 4, 6, 8), E('Remo con barra', 4, 6, 8), E('Press militar', 3, 8, 10), E('Jalón al pecho', 3, 8, 12), E('Elevaciones laterales', 3, 12, 15), E('Curl de bíceps', 3, 10, 12)] },

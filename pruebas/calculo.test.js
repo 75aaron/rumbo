@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as F from '../src/fecha.js'
 import * as C from '../src/calculo.js'
-import { expande, codifica, descodifica } from '../src/plan.js'
+import { expande, codifica, descodifica, conAgua } from '../src/plan.js'
 import { qr } from '../src/qr.js'
 import { limpia, nuevoCodigo, llaves, cifra, descifra } from '../src/sync.js'
 const base = regs => { const m = new Map(regs.map((r, i) => [r.id ?? 'x' + i, { u: i, ...r }])); return { uno: id => m.get(id) ?? null, de: k => [...m.values()].filter(r => r.k === k), del: (k, f) => [...m.values()].filter(r => r.k === k && r.f === f) } }
@@ -77,3 +77,13 @@ test('victorias: pasos hechos, hábitos con recorrido y nada si no hay nada', ()
 test('antes de que empiece el año no hay reproches por hábitos', () => {
   const D = base(expande(plan, '2026-12-30')); assert.ok(!C.consejos(D, '2026-12-31', 20).some(c => /no queda margen/.test(c.t))); assert.ok(C.consejos(D, '2026-12-31', 20).some(c => /empieza 2027/.test(c.t)))
 })
+test('la cima suma todas las metas y las de foco pesan el doble', () => {
+  const D = base([{ id: 'a', k: 'meta', a: 'negocios', tipo: 'hitos', fin: 1, foco: 1, h: [{ q: 1, t: 'x', ok: '2027-01-02' }, { q: 2, t: 'y' }] }, { id: 'b', k: 'meta', a: 'dinero', tipo: 'hitos', fin: 1, h: [{ q: 1, t: 'z' }] }]), c = C.cima(D, '2027-01-10')
+  assert.equal(c.ok, 1); assert.equal(c.de, 3); assert.equal(c.n, 2); assert.ok(Math.abs(c.p - C.estado(D, D.uno('a'), '2027-01-10').p * 2 / 3) < 1e-9); assert.equal(C.cima(D, '2027-01-10', 'dinero').p, 0); assert.equal(C.cima(base([]), '2027-01-10').p, 0)
+})
+test('racha: hoy no la rompe y los días libres no cuentan', () => {
+  const h = { id: 'h', k: 'habito', a: 'mente', tipo: 'si', dias: [1, 2, 3, 4, 5], desde: '2027-01-01' }, D = base([h, ...['2027-01-07', '2027-01-08', '2027-01-11'].map(f => ({ id: `marca|${f}|h`, v: 1 }))])
+  assert.equal(C.racha(D, h, '2027-01-12'), 3); assert.equal(C.racha(D, h, '2027-01-11'), 3); assert.equal(C.racha(D, h, '2027-01-13'), 0)
+})
+test('kilos movidos', () => { assert.equal(C.kilos({ s: { a: [[20, 10], [30, 5]], b: [[0, 12]] } }), 350); assert.equal(C.kilos({}), 0) })
+test('el agua entra una vez y no pisa la que ya hubiera', () => { const [a] = conAgua('2027-01-01'); assert.equal(a.id, 'hab-agua'); assert.equal(a.obj / a.paso, 8); assert.equal(a.u, 1) })

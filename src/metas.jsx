@@ -12,7 +12,7 @@ import { Estado } from './semana.jsx'
 import { apunta, REG } from './registros.jsx'
 
 const NT = ['Primer trimestre', 'Segundo trimestre', 'Tercer trimestre', 'Cuarto trimestre'], REGDE = { movil: null, cierre: null }
-const apuntaMeta = m => m.src ? REG[m.src] ? m.src === 'asignatura' ? ve('#/registro/asignatura') : apunta(m.src) : ve('#/hoy') : apunta('valor', { fijo: { m: m.id }, t: m.t })
+export const apuntaMeta = m => m.src ? REG[m.src] ? m.src === 'asignatura' ? ve('#/registro/asignatura') : apunta(m.src) : ve('#/inicio') : apunta('valor', { fijo: { m: m.id }, t: m.t })
 
 const LADOS = [['metas', 'Mis metas', '#/metas'], ['plan', 'Plan del año', '#/plan']]
 export function Metas({ D, f }) {
@@ -50,7 +50,7 @@ export function Meta({ D, id, f }) {
     {(m.tipo !== 'hitos') && <div class="tarjeta">
       {m.tipo === 'mes' ? <Barras  uni={m.uni} et={m.uni === '€' ? 'Euros' : may(m.uni)} d={Array.from({ length: 12 }, (_, i) => { const x = `${AÑO}-${String(i + 1).padStart(2, '0')}`, r = m.src ? D.de(m.src) : D.de('valor').filter(y => y.m === m.id); return { t: mesCorto(x + '-01').charAt(0).toUpperCase(), l: may(mesLargo(x + '-01')), v: r.filter(y => mes(y.f) === x).reduce((a, y) => a + y.v, 0), r: m.fin * m.q[Math.floor(i / 3)], ahora: x === mes(f) } })} />
         : m.tipo !== 'hitos' && m.tipo !== 'suelo' && s.fin > 0 && <Linea d={D0}  uni={m.uni} dec={m.dec ?? 0} et={m.d || m.t} meta={plan} desde={D0[0]?.f < INI ? D0[0].f : INI} hasta={FIN} />}
-      {m.tipo !== 'hitos' && <div class="acciones"><button class="boton lleno" onClick={() => apuntaMeta(m)}><Icono n="mas" t={18} />{m.src === 'movil' || m.src === 'cierre' ? 'Se apunta en Hoy' : m.src === 'asignatura' ? 'Mis asignaturas' : 'Apuntar'}</button>{m.src && REG[m.src] && m.src !== 'asignatura' && <a class="boton" href={'#/registro/' + m.src}>Ver registros</a>}</div>}</div>}
+      {m.tipo !== 'hitos' && <div class="acciones"><button class="boton lleno" onClick={() => apuntaMeta(m)}><Icono n="mas" t={18} />{m.src === 'movil' || m.src === 'cierre' ? 'Se apunta en Inicio' : m.src === 'asignatura' ? 'Mis asignaturas' : 'Apuntar'}</button>{m.src && REG[m.src] && m.src !== 'asignatura' && <a class="boton" href={'#/registro/' + m.src}>Ver registros</a>}</div>}</div>}
     <Bloque t="Pasos" accion={<span class="cuenta">{s.hechos} de {h.length}</span>}>{[1, 2, 3, 4].map(q => { const x = h.map((y, i) => [y, i]).filter(([y]) => y.q === q); return x.length > 0 && <div class="trimestre" key={q}><h3>{NT[q - 1]}</h3><ul class="tareas">{x.map(([y, i]) => <li class={y.ok ? 'ok' : ''} key={y.t}><button class="check" role="checkbox" aria-checked={!!y.ok} aria-label={y.t} onClick={() => marcaH(i)}>{y.ok && <Icono n="si" t={20} />}</button><button class="texto" onClick={() => editaPaso(m, i)}>{y.t}</button></li>)}</ul></div> })}
       <form class="anade" onSubmit={e => { e.preventDefault(); if (nuevo.trim()) { ponH([...h, { q: (f < INI ? 0 : trim(f)) + 1, t: nuevo.trim() }]); pn('') } }}><input value={nuevo} onInput={e => pn(e.target.value)} placeholder="Añadir un paso" aria-label="Nuevo paso" /><button class="redondo" aria-label="Añadir paso" disabled={!nuevo.trim()}><Icono n="mas" /></button></form></Bloque>
     {(m.ob || m.si) && <Bloque t="Cuando se complique"><div class="tarjeta plan-si"><p><span>Lo que suele frenarme</span>{m.ob}</p><p><span>Mi respuesta</span>{m.si}</p></div></Bloque>}
@@ -60,7 +60,7 @@ export function Meta({ D, id, f }) {
   </div>
 }
 /** La cifra de la meta en cada día en que cambió. */
-function serie(D, m, f) {
+export function serie(D, m, f) {
   if (m.tipo === 'hitos' || m.tipo === 'mes' || m.tipo === 'suelo') return []
   const r = m.src === 'movil' ? D.de('chequeo').filter(x => x.movil != null) : m.src === 'asignatura' ? [] : m.src ? D.de(m.src) : D.de('valor').filter(x => x.m === m.id), F = [...new Set(r.map(x => x.f).filter(x => x && x <= f && (m.src === 'ahorro' || m.src === 'peso' || x >= INI || !m.src)))].sort()
   return F.map(x => ({ f: x, v: valor(D, m, x) })).filter(x => x.v != null)

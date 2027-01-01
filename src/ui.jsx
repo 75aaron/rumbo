@@ -64,10 +64,10 @@ export const Elige = ({ v, pon, op, et }) => <div class="elige" role="radiogroup
 export const EligeAmbito = ({ v, pon }) => <div class="elige" role="radiogroup" aria-label="Ámbito">{AMBITOS.map(a => <button type="button" role="radio" aria-checked={v === a.id} class={v === a.id ? 'on' : ''} onClick={() => pon(a.id)}>{a.t}</button>)}</div>
 export const Bloque = ({ t, d, accion, children, c = '', id }) => <section class={'bloque ' + c} id={id}>{t && <header><h2>{t}</h2>{accion}</header>}{d && <p class="sub">{d}</p>}{children}</section>
 export const Vacio = ({ t, x, accion }) => <div class="vacio"><strong>{t}</strong><p>{x}</p>{accion}</div>
-export const Titulo = ({ t, s, atras, accion }) => <header class="titulo">{atras && <button class="redondo" onClick={() => history.length > 1 ? history.back() : ve('#/vision')} aria-label="Volver"><Icono n="izq" /></button>}<div><h1>{t}</h1>{s && <p>{s}</p>}</div>{accion}</header>
+export const Titulo = ({ t, s, atras, accion }) => <header class="titulo">{atras && <button class="redondo" onClick={() => history.length > 1 ? history.back() : ve('#/inicio')} aria-label="Volver"><Icono n="izq" /></button>}<div><h1>{t}</h1>{s && <p>{s}</p>}</div>{accion}</header>
 /** Dos o tres vistas de una misma pantalla. */
 export const Lados = ({ v, op }) => <nav class="lados" aria-label="Vista">{op.map(([k, t, ir]) => <a href={ir} aria-current={v === k ? 'page' : undefined}>{t}</a>)}</nav>
-export const DIA_SEMANA = [['hoy', 'Día', '#/hoy'], ['semana', 'Semana', '#/semana']]
+export const DIA_SEMANA = [['hoy', 'Día', '#/inicio'], ['semana', 'Semana', '#/semana']]
 export async function copiaTexto(t, ok = 'Copiado') { try { await navigator.clipboard.writeText(t); aviso(ok) } catch { abreHoja({ t: 'Copia este texto', c: <textarea class="codigo" rows={10} readOnly value={t} onFocus={e => e.target.select()} /> }) } }
 export async function descarga(nombre, contenido, tipo) {
   const a = new File([contenido], nombre, { type: tipo }); if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [a] })) { try { await navigator.share({ files: [a] }); return true } catch (e) { if (e.name === 'AbortError') return false } }

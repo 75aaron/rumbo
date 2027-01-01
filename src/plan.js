@@ -25,6 +25,8 @@ export function expande(p, hoy) {
   ;(p.as ?? []).forEach((t, i) => r.push({ id: 'asi-' + i, k: 'asignatura', u, t }))
   return r
 }
+/** El vaso de agua llegó después que los planes: se añade una sola vez y, si lo borras, no vuelve. */
+export const conAgua = hoy => [{ ...HABITOS.agua, k: 'habito', id: 'hab-agua', u: 1, o: 1.5, desde: hoy }]
 /** Copia de seguridad completa, con fotos. */
 export const copia = (regs, fotos) => JSON.stringify({ app: 'rumbo', v: 1, hecha: new Date().toISOString(), regs, fotos })
 export function leeCopia(t) { try { const c = JSON.parse(t); return c.app === 'rumbo' && Array.isArray(c.regs) ? c : null } catch { return null } }

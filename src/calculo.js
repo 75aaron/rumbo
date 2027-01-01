@@ -70,6 +70,13 @@ export function lee(D, m, f, s = estado(D, m, f)) {
   return { g: cifra(m, s.v), t: poco ? 'justo en el ritmo' : `${cifra(m, m.dec ? Math.round(d * 10) / 10 : Math.ceil(d))} por ${va ? 'delante' : 'detrás'} del ritmo` }
 }
 
+/** El año entero como una subida: lo andado entre todas las metas y lo que tocaría llevar hoy. Las de foco cuentan el doble. */
+export function cima(D, f, a) {
+  const M = D.de('meta').filter(m => !a || m.a === a); let p = 0, e = 0, w = 0, ok = 0, de = 0
+  for (const m of M) { const k = m.foco ? 2 : 1, s = estado(D, m, f); w += k; p += k * s.p; e += k * parteEsperada(m, f); ok += s.hechos; de += s.hitos }
+  return { p: w ? p / w : 0, e: w ? e / w : 0, ok, de, n: M.length }
+}
+
 // ——— Hábitos ———
 export const activo = (h, f) => f >= (h.desde ?? '') && !h.pausa
 export function valorHabito(D, h, f) {
@@ -94,6 +101,8 @@ export function cumple(D, h, a, b, hoy = b) {
 export const constancia = (D, h, f, dias = 28) => { const c = cumple(D, h, suma(f, 1 - dias), f); return c.de ? c.ok / c.de : null }
 /** Veces que se ha hecho en total: con unas 60 repeticiones suele empezar a salir solo. */
 export const veces = (D, h, f) => { let n = 0; for (let x = h.desde ?? f; x <= f; x = suma(x, 1)) if (hecho(D, h, x)) n++; return n }
+/** Días seguidos cumpliendo, sin contar los que no tocaban. Hoy solo suma. */
+export function racha(D, h, f) { let n = hecho(D, h, f) ? 1 : 0; for (let x = suma(f, -1), i = 0; i < 400 && x >= (h.desde ?? f); x = suma(x, -1), i++) { if (hecho(D, h, x)) n++; else if (!h.dias || h.dias.includes(dow(x))) break } return n }
 /** ¿Falló la última vez que tocaba? */
 export function fallo(D, h, f) { if (!h.dias) return false; for (let x = suma(f, -1), i = 0; i < 7 && x >= (h.desde ?? f); x = suma(x, -1), i++) if (h.dias.includes(dow(x))) return !hecho(D, h, x); return false }
 
@@ -130,6 +139,8 @@ export function sugiere(D, ej, antes) {
   if (s.length >= ej.s && s.every(x => (x[0] || 0) === kg && x[1] >= ej.r[1])) return kg ? { kg: kg + (PIERNA.test(ej.n) ? 5 : 2.5), rep: ej.r[0], sube: true } : { kg: 0, rep: ej.r[1] + 1, sube: true }
   return { kg, rep: Math.min(ej.r[1], Math.min(...a.map(x => x[1])) + 1), sube: false }
 }
+/** Kilos movidos en un entreno: peso por repeticiones de todas las series. */
+export const kilos = e => Object.values(e.s ?? {}).flat().reduce((s, [k, r]) => s + (k || 0) * r, 0)
 export const fuerza = (kg, r) => kg * (1 + r / 30)
 export const marcas = (D, n) => conEj(D, n).reverse().map(e => ({ f: e.f, v: Math.max(...e.s[n].map(x => fuerza(x[0] || 0, x[1]))) }))
 /** Kilos por semana según la recta que mejor se ajusta a los últimos días. */

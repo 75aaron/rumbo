@@ -1,8 +1,8 @@
-// Lo que llena el tablero desde el primer día: imágenes, frases, porqués y moodboards. Todo es genérico; lo personal lo escribe cada uno en su aparato.
+// Lo que llena el tablero desde el primer día: imágenes, frases, porqués y cómo se ve cada área. Todo es genérico; lo personal lo escribe cada uno en su aparato.
 import { dif } from './fecha.js'
 
 export const PALABRAS = ['Libertad', 'Disciplina', 'Fuerza', 'Foco', 'Calma', 'Ambición']
-/** Un moodboard por ámbito: cómo se ve en diciembre y con qué imágenes empieza. */
+/** Cada ámbito: cómo se ve en diciembre y con qué imágenes empieza. */
 export const MOOD = {
   negocios: { v: 'Mis negocios venden, crecen y llevan mi nombre.', i: ['ciudad', 'cohete', 'escritorio', 'villa', 'rey', 'camara', 'bolsa', 'play'] },
   cuerpo: { v: 'Me miro al espejo y veo el trabajo de todo el año.', i: ['mancuerna', 'pesa', 'batido', 'cima'] },
@@ -37,20 +37,3 @@ export const FRASES = [
   'La gente que admiras también tuvo días así.', 'Sube el listón de lo que te permites.', 'Un año da para mucho si cada semana da para algo.', 'Primero constante. Luego brillante.',
 ]
 export const fraseDe = (f, propias = [], k = 0) => { const l = [...propias, ...FRASES], n = l.length; return l[(((dif('2027-01-01', f) * 7 + k) % n) + n) % n] }
-
-/** Reparte las piezas del tablero en trozos que encajan sin huecos. Cada trozo es una lista de [pieza, forma]. */
-const TIPOS = [['ancho'], ['alto', 'cuadro', 'cuadro'], 'frase', ['cuadro', 'alto', 'cuadro'], 'palabras', ['tercio', 'tercio', 'tercio'], ['ancho'], ['alto', 'cuadro', 'cuadro'], 'frase']
-export function reparte(piezas) {
-  const p = [...piezas], r = []; let i = 0
-  while (p.length || i < 5) { const t = TIPOS[i % TIPOS.length]; i++; if (typeof t === 'string') { if (i <= TIPOS.length || p.length) r.push([[t + (r.some(x => x[0][0] === t) ? i : ''), t]]); continue } if (!p.length) continue
-    const f = p.length >= t.length ? t : p.length === 1 ? ['ancho'] : ['cuadro', 'cuadro']; r.push(f.map(x => [p.shift(), x])) }
-  return r
-}
-
-/** Pone cada trozo en la columna más corta, para que el tablero acabe parejo. */
-const ALTO = { ancho: 4, tercio: 3, frase: 4, palabras: 4 }
-export function columnas(T, n) {
-  const c = Array.from({ length: n }, () => ({ h: 0, t: [] }))
-  for (const t of T) { const m = c.reduce((a, b) => b.h < a.h - .01 ? b : a); m.t.push(t); m.h += (t.some(x => x[1] === 'alto') ? 6 : ALTO[t[0][1]] ?? 3) }
-  return c.map(x => x.t)
-}

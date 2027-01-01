@@ -50,7 +50,7 @@ export function apunta(k, o = {}) { if (k === 'entreno') return ve('#/registro/e
 
 const Cifra = ({ g, t, c }) => <div class={'cifra ' + (c ?? '')}><strong>{g}</strong><span>{t}</span></div>
 export const orden = (k, D) => [...D.de(k)].sort((a, b) => (a.f ?? '') < (b.f ?? '') ? 1 : (a.f ?? '') > (b.f ?? '') ? -1 : b.u - a.u)
-const meses = (D, k, f, n = 6) => { const r = []; let m = mes(f); for (let i = 0; i < n; i++) { r.unshift(m); m = mes(suma(m + '-01', -1)) } return r.map(x => ({ t: mesCorto(x + '-01'), l: may(mesLargo(x + '-01')), v: D.de(k).filter(y => mes(y.f) === x).reduce((s, y) => s + y.v, 0), ahora: x === mes(f) })) }
+export const meses = (D, k, f, n = 6) => { const r = []; let m = mes(f); for (let i = 0; i < n; i++) { r.unshift(m); m = mes(suma(m + '-01', -1)) } return r.map(x => ({ t: mesCorto(x + '-01'), l: may(mesLargo(x + '-01')), v: D.de(k).filter(y => mes(y.f) === x).reduce((s, y) => s + y.v, 0), ahora: x === mes(f) })) }
 
 function Resumen({ k, D, f }) {
   const m = D.de('meta').find(x => x.src === k), r = [...D.de(k)].sort((a, b) => a.f < b.f ? -1 : 1), e = m && estado(D, m, f)
@@ -69,7 +69,7 @@ function Resumen({ k, D, f }) {
   if (k === 'asignatura') { const n = r.filter(x => x.nota != null).map(x => x.nota); return r.length ? <div class="cifras"><Cifra g={`${r.filter(x => x.ok).length} de ${r.length}`} t="aprobadas" />{n.length > 0 && <Cifra g={num(media(n), 2)} t="nota media" />}</div> : null }
   return null
 }
-function Curva({ c, l }) { const d = c.map((v, i) => ({ t: String(i + 1), v })); const W = 320, H = 110, lo = Math.min(0, ...c), hi = Math.max(0, ...c), X = i => 4 + (W - 8) * (i + 1) / c.length, Y = v => H - 8 - (H - 16) * (v - lo) / (hi - lo || 1); return <figure class="grafico"><svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Resultado acumulado: ${R(c.at(-1))}`}><line x1="0" x2={W} y1={Y(0)} y2={Y(0)} class="reja" /><path d={`M4 ${Y(0)}` + d.map((x, i) => `L${X(i).toFixed(1)} ${Y(x.v).toFixed(1)}`).join('')} fill="none" stroke="var(--acento)" stroke-width="2" stroke-linejoin="round" /><circle cx={X(c.length - 1)} cy={Y(c.at(-1))} r="4.5" fill="var(--acento)" stroke="var(--tarjeta)" stroke-width="2" /></svg><figcaption>Resultado acumulado en R, operación a operación</figcaption></figure> }
+export function Curva({ c, l }) { const d = c.map((v, i) => ({ t: String(i + 1), v })); const W = 320, H = 110, lo = Math.min(0, ...c), hi = Math.max(0, ...c), X = i => 4 + (W - 8) * (i + 1) / c.length, Y = v => H - 8 - (H - 16) * (v - lo) / (hi - lo || 1); return <figure class="grafico"><svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Resultado acumulado: ${R(c.at(-1))}`}><line x1="0" x2={W} y1={Y(0)} y2={Y(0)} class="reja" /><path d={`M4 ${Y(0)}` + d.map((x, i) => `L${X(i).toFixed(1)} ${Y(x.v).toFixed(1)}`).join('')} fill="none" stroke="var(--serie)" stroke-width="2" stroke-linejoin="round" /><circle cx={X(c.length - 1)} cy={Y(c.at(-1))} r="4" fill="var(--luz)" stroke="#fff" stroke-width="1.6" /></svg><figcaption>Resultado acumulado en R, operación a operación</figcaption></figure> }
 
 export function Registro({ k, D, f }) {
   if (k === 'entreno') return <Entreno D={D} f={f} />
@@ -94,7 +94,7 @@ function Entreno({ D, f }) {
     <div class="carril filtros">{ruts.map(r => <button class={r.id === rut.id ? 'on' : ''} onClick={() => ps(r.id)}>{r.t}</button>)}<button onClick={crea} aria-label="Crear rutina"><Icono n="mas" t={16} /></button></div>
     {rut.ej.length === 0 && <Vacio t="Esta rutina está vacía" x="Añade los ejercicios que haces." accion={<button class="boton lleno" onClick={() => edita(rut)}>Añadir ejercicios</button>} />}
     {rut.ej.map(e => <Ejercicio key={rut.id + e.n} e={e} D={D} f={f} series={s[e.n] ?? []} pon={x => pon(e.n, x)} />)}
-    {rut.ej.length > 0 && <button class="boton lleno ancho" disabled={!hechas} onClick={() => { aviso('Entreno guardado'); ve('#/hoy') }}>{hechas ? 'Terminar entreno' : 'Marca tu primera serie'}</button>}
+    {rut.ej.length > 0 && <button class="boton lleno ancho" disabled={!hechas} onClick={() => { aviso('Entreno guardado'); ve('#/inicio') }}>{hechas ? 'Terminar entreno' : 'Marca tu primera serie'}</button>}
     {l.length > 0 && <Bloque t="Anteriores"><ul class="registros">{l.slice(0, 40).map(e => <li key={e.id}><button onClick={() => abreHoja({ t: `${e.t} · ${diaCorto(e.f)}`, c: <div class="formulario"><ul class="lineas">{Object.entries(e.s ?? {}).map(([n, x]) => <li><span>{n}</span><strong>{x.map(([k, r]) => k ? `${deNum(k)}×${r}` : r).join(' · ')}</strong></li>)}</ul><div class="acciones"><button class="boton peligro" onClick={() => borra(e.id)}>Borrar entreno</button></div></div> })}><span><strong>{e.t}</strong><em>{Object.values(e.s ?? {}).flat().length} series</em></span><time>{diaCorto(e.f)}</time></button></li>)}</ul></Bloque>}
   </div>
 }
